@@ -1,0 +1,10 @@
+Package: org.tvlauncher.app
+Version: 2.1.0
+Section: misc
+Priority: optional
+Architecture: all
+Installed-Size: 2264
+Maintainer: TV Launcher <tvlauncher@localhost>
+Description: TV Launcher
+webOS-Package-Format-Version: 2
+webOS-Packager-Version: 2.0.0

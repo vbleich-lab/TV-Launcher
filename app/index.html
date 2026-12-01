@@ -1,0 +1,1470 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080">
+<title>TV Launcher</title>
+<style>
+:root{
+  --ts:150px; --tw:1.7; --tg:24px; --tr:24px; --bw:0px; --bc:rgba(255,255,255,.25);
+  --fc:#ffffff; --is:62%; --dm:40px; --dim:.25; --blur:0px; --clk:120px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#000;color:#fff;
+  font-family:"LG Smart UI","Museo Sans","Segoe UI",Roboto,Arial,sans-serif;cursor:default}
+body.preview{width:100vw;height:100vh}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden}
+
+/* Hintergrund */
+.bg{position:absolute;top:-40px;left:-40px;right:-40px;bottom:-40px;background-size:cover;background-position:center;opacity:0;
+  transition:opacity 1.2s ease}
+.bgblur .bg{filter:blur(var(--blur))}
+.bg.on{opacity:1}
+.bg{will-change:opacity}
+.kb .bg{will-change:transform,opacity;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.kb .bg.on{animation:kb 60s linear infinite alternate}
+@keyframes kb{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(-1.2%,-.8%,0) scale(1.1)}}
+/* Während des Zooms keine Live-Unschärfe hinter Leisten/Knöpfen – die müsste sonst jedes Bild neu berechnet werden */
+.perf #dock.glass,.perf #dock.dark{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(22,26,34,calc(var(--dop) * 2.4 + .3))}
+.perf .pill,.perf #panel,.perf .ck-glass{-webkit-backdrop-filter:none !important;backdrop-filter:none !important}
+.perf .pill{background:rgba(40,44,54,.78)}.perf .pill.f{background:rgba(70,76,90,.95)}
+.perf #panel{background:rgba(14,16,22,.97)}
+.perf .st-glass .tile{-webkit-backdrop-filter:none !important;backdrop-filter:none !important;background:rgba(255,255,255,.2) !important}
+.perf .fx-glow .app.f .tile{box-shadow:0 0 0 4px var(--fc),0 0 18px var(--fc),var(--dep,0 0 0 transparent)}
+.perf .lbl{text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.kb #dock.glass{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(30,34,44,calc(var(--dop) * 3 + .35))}
+.kb .pill,.kb .st-glass .tile,.kb #panel{-webkit-backdrop-filter:none !important;backdrop-filter:none !important}
+.kb .pill{background:rgba(40,44,54,.75)}
+.kb .bg{filter:none}
+/* Launcher im Hintergrund (App läuft): alle Animationen anhalten */
+.paused *,.paused *:before,.paused *:after{animation-play-state:paused !important}
+#vig{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;opacity:0;transition:opacity .4s;background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.75) 100%)}
+.vig #vig{opacity:1}
+.noshadow #clock,.noshadow #weather,.noshadow .lbl{text-shadow:none !important}
+#stage{font-family:var(--font)}
+#track{transition-duration:var(--tsp,.35s);will-change:transform}
+#track > .app + .app{margin-left:var(--tg)}
+/* Schräge Formen: Kanten per clip-path, erste Kachel links gerade */
+.shp-skew .tile,.shp-skew-soft .tile{-webkit-clip-path:polygon(var(--sk) 0,100% 0,calc(100% - var(--sk)) 100%,0 100%);clip-path:polygon(var(--sk) 0,100% 0,calc(100% - var(--sk)) 100%,0 100%)}
+.shp-skew .app:first-child .tile,.shp-skew-soft .app:first-child .tile{-webkit-clip-path:polygon(0 0,100% 0,calc(100% - var(--sk)) 100%,0 100%);clip-path:polygon(0 0,100% 0,calc(100% - var(--sk)) 100%,0 100%)}
+.shp-skew2 .tile{-webkit-clip-path:polygon(0 0,calc(100% - var(--sk)) 0,100% 100%,var(--sk) 100%);clip-path:polygon(0 0,calc(100% - var(--sk)) 0,100% 100%,var(--sk) 100%)}
+.shp-skew2 .app:first-child .tile{-webkit-clip-path:polygon(0 0,calc(100% - var(--sk)) 0,100% 100%,0 100%);clip-path:polygon(0 0,calc(100% - var(--sk)) 0,100% 100%,0 100%)}
+.shp-arrow .tile{-webkit-clip-path:polygon(0 0,calc(100% - var(--sk)) 0,100% 50%,calc(100% - var(--sk)) 100%,0 100%,var(--sk) 50%);clip-path:polygon(0 0,calc(100% - var(--sk)) 0,100% 50%,calc(100% - var(--sk)) 100%,0 100%,var(--sk) 50%)}
+.shp-arrow .app:first-child .tile{-webkit-clip-path:polygon(0 0,calc(100% - var(--sk)) 0,100% 50%,calc(100% - var(--sk)) 100%,0 100%);clip-path:polygon(0 0,calc(100% - var(--sk)) 0,100% 50%,calc(100% - var(--sk)) 100%,0 100%)}
+.shp-cut #track > .app + .app{margin-left:calc(var(--tg) - var(--sk) + 6px)}
+.shp-cut .tile{border:0 !important;box-shadow:none !important}
+.shp-cut .app.f{-webkit-filter:drop-shadow(0 0 3px var(--fc)) drop-shadow(0 0 16px var(--fc));filter:drop-shadow(0 0 3px var(--fc)) drop-shadow(0 0 16px var(--fc));z-index:2}
+.shp-cut .lbl{padding:0 var(--sk)}
+/* Runde Formen */
+.shp-circle .app{width:var(--ts)}
+.shp-circle .tile img{height:calc(var(--is) * .78)}
+.shp-squircle .tile img,.shp-drop .tile img{height:calc(var(--is) * .9)}
+.fa-none .tile,.fa-none .pill{transition:none !important}
+.fa-bounce .tile,.fa-bounce .pill{transition:transform .5s cubic-bezier(.34,1.9,.6,1),box-shadow .3s ease}
+.fa-pop .app.f .tile,.fa-pop .pill.f{animation:faPop .38s ease-out}
+.fa-flip .app.f .tile,.fa-flip .pill.f{animation:faFlip .45s ease-out}
+.fa-tilt .app.f .tile,.fa-tilt .pill.f{animation:faTilt .5s ease-in-out}
+.fa-jelly .app.f .tile,.fa-jelly .pill.f{animation:faJelly .55s ease-out}
+.fa-pulse .app.f .tile,.fa-pulse .pill.f{animation:faPulse 1.6s ease-in-out infinite}
+.fa-zoom .app .tile{transition:transform .3s ease,opacity .3s}
+.fa-zoom .app:not(.f) .tile{opacity:.55;transform:scale(.92)}
+@keyframes faPop{0%{transform:scale(.9)}55%{transform:scale(1.2)}100%{transform:scale(1.1)}}
+@keyframes faFlip{0%{transform:perspective(900px) rotateY(-85deg) scale(.95)}100%{transform:perspective(900px) rotateY(0) scale(1.1)}}
+@keyframes faTilt{0%{transform:scale(1) rotate(0)}30%{transform:scale(1.14) rotate(-4deg)}60%{transform:scale(1.12) rotate(3deg)}100%{transform:scale(1.1) rotate(0)}}
+@keyframes faJelly{0%{transform:scale(1,1)}30%{transform:scale(1.22,.94)}50%{transform:scale(.98,1.16)}70%{transform:scale(1.14,1.05)}100%{transform:scale(1.1,1.1)}}
+@keyframes faPulse{0%,100%{transform:scale(1.1);filter:brightness(1)}50%{transform:scale(1.14);filter:brightness(1.18)}}
+#clock,#weather,#bar,#hint span,.lbl{zoom:var(--uz,1)}
+#clock.pos-tc{left:0;right:0;text-align:center}
+#clock.pos-cc{left:0;right:0;top:220px;text-align:center}
+#clock.pos-cc #time,#clock.pos-tlb #time{font-size:calc(var(--clk) * 1.6)}
+#clock.pos-tlb{top:60px}
+#weather.wp-tl{right:auto;left:90px;text-align:left;top:calc(110px + var(--clk) * 1.35)}
+.cl-big #weather.wp-tl{top:calc(110px + var(--clk) * 2.3)}
+#weather.wp-tl .wnow,#weather.wp-tl .wdays{justify-content:flex-start}
+#weather.wp-tl .wnow{flex-direction:row-reverse}
+#time{font-weight:var(--cw)}
+.tshadow .tile{box-shadow:0 12px 30px rgba(0,0,0,.45)}
+.gloss .tile:after{content:"";position:absolute;top:0;left:0;right:0;bottom:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,.06) 42%,transparent 50%)}
+.anim-off *,.anim-off *:before,.anim-off *:after{transition:none !important;animation:none !important}
+.anim-fast *{transition-duration:.1s !important}
+.dot-c{width:12px;height:12px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e;margin-left:2px}
+.pill.dimp{opacity:.55}
+.pill{flex-shrink:0;padding:0 22px}
+.pill .tx{display:flex;flex-direction:column;justify-content:center;line-height:1.15;min-width:0}
+.pill .nm{overflow:hidden;text-overflow:ellipsis;max-width:280px;display:block}
+.pill svg,.pill img{flex-shrink:0}
+.pill.util{padding:0 15px}.pill.util .lb{display:none}.pill.util.f .lb{display:inline}
+.pill .sb{opacity:.6;font-size:15px;display:block}
+#bar > * + *{margin-left:14px}
+.pill > * + *{margin-left:10px}
+.dot-c.off{background:rgba(255,255,255,.3);box-shadow:none}
+.bs-square .pill{border-radius:12px}
+.bs-text .pill{background:transparent !important;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
+.bs-text .pill.f{background:rgba(255,255,255,.18) !important}
+#bar.ba-left .sp{display:none}
+#bar.ba-center{justify-content:center}#bar.ba-center .sp{display:none}
+#saver{position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.93);display:none;align-items:center;justify-content:center;flex-direction:column;z-index:40}
+#saver.on{display:flex}
+#saver .st{font-size:220px;font-weight:200;line-height:1;--clk:220px}
+#saver .sd{font-size:44px;opacity:.75;margin-top:20px}
+#saver .sw2{font-size:36px;opacity:.7;margin-top:30px}
+#dim{position:absolute;top:0;left:0;right:0;bottom:0;background:linear-gradient(180deg,rgba(0,0,0,calc(var(--dim) + .15)) 0%,rgba(0,0,0,var(--dim)) 35%,rgba(0,0,0,var(--dim)) 55%,rgba(0,0,0,calc(var(--dim) + .4)) 100%)}
+
+/* Uhr & Wetter */
+#clock{position:absolute;left:90px;top:70px;text-shadow:0 4px 24px rgba(0,0,0,.45)}
+#time{font-size:var(--clk);font-weight:300;line-height:1;letter-spacing:-2px}
+#time small{font-size:.38em;opacity:.7;margin-left:8px;letter-spacing:0}
+#time,#saver .st{color:var(--cc,#fff)}
+.ck-bold{font-weight:800;letter-spacing:-4px}
+.ck-outline{color:transparent;-webkit-text-stroke:calc(var(--clk) * .022) var(--cc,#fff);font-weight:700}
+.ck-neon{font-weight:300;text-shadow:0 0 8px var(--cc,#fff),0 0 24px var(--fc),0 0 60px var(--fc) !important}
+.ck-lcd{position:relative;display:inline-block;font-family:"Courier New",monospace;font-weight:700;letter-spacing:4px;text-shadow:0 0 12px var(--cc,#7cffb2) !important}
+.ck-lcd .ghost{position:absolute;left:0;top:0;opacity:.07}
+.ck-flip{display:inline-flex;align-items:center}.ck-flip > * + *{margin-left:.12em}
+.ck-flip .fc{position:relative;display:inline-block;padding:.08em .14em;border-radius:.1em;background:linear-gradient(180deg,#2a2d35 0 49.5%,#1b1d22 50.5% 100%);
+  box-shadow:0 .06em .2em rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.08);font-weight:600;letter-spacing:.02em;text-shadow:none !important}
+.ck-flip .fc:after{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:rgba(0,0,0,.65)}
+.ck-flip .cl{opacity:.8;margin:0 .02em}
+.ck-stack{display:inline-flex;flex-direction:column;line-height:.86}
+.ck-stack .h{font-weight:800}.ck-stack .m{font-weight:200;opacity:.85}
+.ck-split .h{font-weight:800}.ck-split .m{font-weight:200}
+.ck-gradient{background:linear-gradient(90deg,var(--cc,#fff),var(--fc),#ec4899);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:700;text-shadow:none;filter:drop-shadow(0 4px 18px rgba(0,0,0,.45))}
+.ck-glass{display:inline-block;padding:.06em .3em;border-radius:.2em;background:rgba(255,255,255,.12);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 .1em .4em rgba(0,0,0,.35);font-weight:300}
+.ck-retro{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:700;color:#ffb347;letter-spacing:0;text-shadow:.04em .04em 0 #c2410c,.08em .08em 0 rgba(0,0,0,.35) !important}
+.ck-terminal{font-family:"Courier New",monospace;font-weight:700;color:#33ff66;letter-spacing:0;text-shadow:0 0 12px rgba(51,255,102,.7) !important}
+.ck-terminal .cur{animation:ckBlink 1s steps(1) infinite}
+@keyframes ckBlink{50%{opacity:0}}
+.ck-thin{font-weight:100;letter-spacing:-.03em;opacity:.95}
+.ck-words{display:inline-block;font-size:.4em;line-height:1.12;font-weight:300;letter-spacing:0;max-width:10em;white-space:normal}
+.ck-words b{display:block;font-weight:700;font-size:1.25em}
+.ck-ring{display:inline-block;vertical-align:top}
+.ana{display:inline-block;vertical-align:top;filter:drop-shadow(0 6px 24px rgba(0,0,0,.45))}
+#date{font-size:calc(var(--clk) * .26);opacity:.9;margin-top:14px}
+#weather{position:absolute;right:90px;top:70px;text-align:right;text-shadow:0 4px 24px rgba(0,0,0,.45)}
+#weather.hide,#date.hide,#bar.hide{display:none}
+.wnow{display:flex;align-items:center;justify-content:flex-end}.wnow svg{margin:0 18px}
+.wnow svg{width:110px;height:110px;filter:drop-shadow(0 4px 14px rgba(0,0,0,.35))}
+.wtemp{font-size:96px;font-weight:300;line-height:1}
+.wdesc{font-size:30px;opacity:.95;margin-top:6px}
+.wcity{font-size:24px;opacity:.7;margin-top:4px}
+.wdays{display:flex;justify-content:flex-end;margin-top:22px}.wdays > * + *{margin-left:26px}
+.wday{text-align:center;font-size:22px;opacity:.92}
+.wday svg{width:46px;height:46px;display:block;margin:6px auto}
+.wday b{font-weight:500}
+
+/* Unterer Bereich: App-Leiste + Leiste mit Eingängen/Einstellungen */
+#bottom{position:absolute;left:60px;right:0;bottom:var(--dm)}
+#dock{border-radius:var(--drad) 0 0 var(--drad);padding:22px 0 26px 34px;transition:background .3s}
+#dock.glass{background:rgba(255,255,255,var(--dop));-webkit-backdrop-filter:blur(var(--dbl)) saturate(1.4);backdrop-filter:blur(var(--dbl)) saturate(1.4);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 20px 60px rgba(0,0,0,.35)}
+#dock.dark{background:rgba(0,0,0,var(--dopd));box-shadow:0 20px 60px rgba(0,0,0,.4)}
+#dock.none{background:transparent}
+#clip{overflow:hidden;margin:-50px 0 -10px -20px;padding:50px 0 10px 20px}
+#track{display:flex;transition:transform .35s cubic-bezier(.2,.8,.2,1);padding:20px 30px 0 10px;width:max-content}
+.app{flex:0 0 auto;width:calc(var(--ts) * var(--tw));display:flex;flex-direction:column;align-items:center;position:relative}
+.tile{width:100%;height:var(--ts);border-radius:var(--tr);border:var(--bw) solid var(--bc);
+  display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;
+  transition:transform .22s ease}
+.tile img{position:relative;height:var(--is);width:auto;max-width:none;flex-shrink:0;object-fit:contain;pointer-events:none}
+.im-fill .tile img{width:100%;height:100%;max-width:none;object-fit:cover}
+.tile .ibg{position:absolute;top:-30px;left:-30px;right:-30px;bottom:-30px;background-size:cover;background-position:center;filter:blur(24px) saturate(1.4) brightness(.75)}
+.tile .ltr{font-size:calc(var(--ts) * .42);font-weight:600;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.3)}
+.st-glass .tile{background:rgba(255,255,255,.16) !important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.st-dark .tile{background:rgba(10,12,18,.72) !important}
+.st-light .tile{background:rgba(255,255,255,.92) !important}
+.st-light .tile .ltr{color:#1f2937;text-shadow:none}
+.lbl{margin-top:14px;font-size:calc(14px + var(--ts) * .07);max-width:100%;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;text-align:center;transition:opacity .2s;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+.lb-focus .lbl{opacity:0}.lb-focus .app.f .lbl{opacity:1}.lb-off .lbl{display:none}
+
+.fx-glow .app.f .tile{transform:scale(1.1);box-shadow:0 0 0 4px var(--fc),0 0 44px var(--fc),var(--dep,0 0 0 transparent)}
+.fx-lift .app.f .tile{transform:translateY(-16px) scale(1.06);box-shadow:0 26px 40px rgba(0,0,0,.55),0 0 0 3px var(--fc),var(--dep,0 0 0 transparent)}
+.fx-ring .app.f .tile{box-shadow:0 0 0 5px var(--fc),var(--dep,0 0 0 transparent)}
+/* ---------- 3D-Effekte (auf .app, damit sie mit Fokus-Effekten zusammenspielen) ---------- */
+#track > .app{transition:transform .4s cubic-bezier(.2,.8,.2,1),opacity .4s}
+.d3-depth{--dep:1px 1px 0 rgba(0,0,0,.55),2px 2px 0 rgba(0,0,0,.5),3px 3px 0 rgba(0,0,0,.45),4px 4px 0 rgba(0,0,0,.42),5px 5px 0 rgba(0,0,0,.4),6px 6px 0 rgba(0,0,0,.38),7px 7px 0 rgba(0,0,0,.36),8px 8px 0 rgba(0,0,0,.34),14px 18px 26px rgba(0,0,0,.55)}
+.d3-depth .tile{box-shadow:var(--dep)}
+.d3-depth .tile:before{content:"";position:absolute;top:0;left:0;right:0;height:45%;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.12),transparent)}
+.d3-depth .app.f .tile{transform:scale(1.1) translate(-4px,-4px)}
+.d3-depth.shp-cut .app{-webkit-filter:drop-shadow(6px 6px 0 rgba(0,0,0,.5)) drop-shadow(10px 14px 18px rgba(0,0,0,.5));filter:drop-shadow(6px 6px 0 rgba(0,0,0,.5)) drop-shadow(10px 14px 18px rgba(0,0,0,.5))}
+.d3-cover .app.l{transform:perspective(900px) rotateY(calc(var(--d3) * 55deg)) scale(.92)}
+.d3-cover .app.r{transform:perspective(900px) rotateY(calc(var(--d3) * -55deg)) scale(.92)}
+.d3-cover .app.l,.d3-cover .app.r{opacity:.85}
+.d3-cover .app.f{transform:perspective(900px) translateZ(calc(var(--d3) * 60px))}
+.d3-shelf .app{transform:perspective(900px) rotateX(calc(var(--d3) * 40deg));transform-origin:50% 100%}
+.d3-shelf .app.f{transform:perspective(900px) rotateX(0) translateY(-6px)}
+.d3-float .app{transform:perspective(900px) translateZ(calc(var(--d3) * -60px));opacity:.8}
+.d3-float .app.f{transform:perspective(900px) translateZ(calc(var(--d3) * 70px)) rotateX(calc(var(--d3) * 10deg));opacity:1}
+.d3-float .app.f .tile{box-shadow:0 30px 50px rgba(0,0,0,.6),0 0 0 3px var(--fc) !important}
+.d3-wave .app{transform:perspective(900px) rotateY(calc(var(--d3) * -25deg))}
+.d3-wave .app.l{transform:perspective(900px) rotateY(calc(var(--d3) * 25deg))}
+.d3-wave .app.f{transform:perspective(900px) rotateY(0) translateZ(calc(var(--d3) * 40px))}
+.d3-room .app{transform:perspective(700px) rotateY(calc(var(--d3) * -35deg));transform-origin:0 50%}
+.d3-room .app.f{transform:perspective(700px) rotateY(calc(var(--d3) * -12deg)) translateZ(calc(var(--d3) * 40px))}
+.app.mv .tile{animation:wig .5s ease-in-out infinite;box-shadow:0 0 0 5px #facc15,0 0 40px #facc15 !important}
+.app.mv:before,.app.mv:after{position:absolute;top:calc(var(--ts) / 2 - 22px);font-size:34px;color:#facc15;text-shadow:0 2px 8px #000;z-index:2}
+.app.mv:before{content:"◀";left:-34px}.app.mv:after{content:"▶";right:-34px}
+@keyframes wig{0%,100%{transform:scale(1.08) rotate(-1.5deg)}50%{transform:scale(1.08) rotate(1.5deg)}}
+
+#bar{display:flex;align-items:center;margin-top:22px;padding:0 60px 0 34px}
+#bar .sp{flex:1}
+.pill{height:64px;padding:0 26px;border-radius:32px;display:flex;align-items:center;font-size:24px;white-space:nowrap;
+  background:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18);transition:transform .2s,box-shadow .2s,background .2s}
+.pill img,.pill svg{height:34px;width:auto;max-width:56px}
+.pill.ico{padding:0 20px}
+.pill.f{background:rgba(255,255,255,.3);transform:scale(1.07);box-shadow:0 0 0 4px var(--fc),0 0 30px var(--fc)}
+
+#hint{position:absolute;left:0;right:0;bottom:calc(var(--dm) + var(--ts) + 210px);text-align:center;font-size:24px;
+  opacity:0;transition:opacity .3s;pointer-events:none}
+#hint span{background:rgba(0,0,0,.65);padding:12px 26px;border-radius:40px}
+#hint.on{opacity:1}
+#toast{position:absolute;left:50%;top:60px;transform:translate(-50%,-30px);background:rgba(0,0,0,.85);padding:16px 30px;
+  border-radius:40px;font-size:24px;opacity:0;transition:all .3s;pointer-events:none;z-index:50;max-width:1400px;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* Einstellungen */
+#panel{position:absolute;top:0;right:0;bottom:0;width:740px;background:rgba(14,16,22,.93);
+  -webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);transform:translateX(105%);transition:transform .35s ease;
+  box-shadow:-20px 0 60px rgba(0,0,0,.5);display:flex;flex-direction:column;z-index:10}
+#panel.open{transform:none}
+#panel h1,.ov h1{font-size:40px;font-weight:400;padding:50px 50px 20px}
+.list{flex:1;overflow:hidden;padding:0 30px;margin-bottom:16px;position:relative}
+.listIn{transition:transform .25s ease}
+.sh{font-size:20px;text-transform:uppercase;letter-spacing:2px;opacity:.5;padding:28px 20px 10px}
+.row{display:flex;align-items:center;justify-content:space-between;padding:0 20px;min-height:72px;border-radius:16px;font-size:26px;
+  border:3px solid transparent}
+.row.f{background:rgba(255,255,255,.12);border-color:var(--fc)}
+.val > * + *{margin-left:14px}
+.val{white-space:nowrap;display:flex;align-items:center;font-size:24px;opacity:.95}
+.arr{opacity:.35;padding:6px;cursor:pointer}.row.f .arr{opacity:1}
+.sw{width:64px;height:36px;border-radius:20px;background:rgba(255,255,255,.25);position:relative;transition:background .2s}
+.sw:after{content:"";position:absolute;left:4px;top:4px;width:28px;height:28px;border-radius:50%;background:#fff;transition:left .2s}
+.sw.on{background:#22c55e}.sw.on:after{left:32px}
+.dot{width:32px;height:32px;border-radius:50%;border:2px solid rgba(255,255,255,.6)}
+.row input{background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.25);color:#fff;font-size:24px;
+  padding:8px 14px;border-radius:10px;width:330px;font-family:inherit}
+.row.btn{justify-content:center;background:rgba(255,255,255,.06);margin-top:8px}
+.row.btn.f{background:rgba(255,255,255,.18)}
+.row.bgr{flex-direction:column;align-items:flex-start;padding:12px 20px 16px}
+.bgr .cap{font-size:24px;margin-bottom:10px;opacity:.9}
+.ths{display:flex}.ths > * + *{margin-left:12px}
+.bth{width:118px;height:66px;border-radius:10px;background:#222 center/cover;border:3px solid transparent;position:relative;transition:transform .15s}
+.row.f .bth.f{border-color:var(--fc);transform:scale(1.1);box-shadow:0 0 18px var(--fc)}
+.bth.on:after{content:"✓";position:absolute;right:6px;top:0;font-size:26px;color:#22c55e;text-shadow:0 2px 6px #000}
+.pg{font-size:20px;opacity:.5;padding:0 50px 30px}
+
+/* Overlays */
+.ov{position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(6,8,12,.95);display:none;flex-direction:column;padding:10px 90px 40px;z-index:20}
+.ov.open{display:flex}
+.ov .sub{font-size:22px;opacity:.7;padding:0 50px 20px;margin-top:-6px}
+.grid{flex:1;overflow:hidden}
+.gridIn{display:grid;gap:26px;transition:transform .3s;padding:16px}
+#bgGrid .gridIn{grid-template-columns:repeat(5,1fr)}
+.th{height:0;padding-bottom:56.25%;border-radius:16px;background:#222 center/cover;position:relative;border:4px solid transparent;transition:transform .2s}
+.th.f,.pk.f{border-color:var(--fc);transform:scale(1.06);box-shadow:0 0 30px var(--fc)}
+.th.sel:after{content:"✓";position:absolute;right:12px;top:8px;font-size:34px;color:#22c55e;text-shadow:0 2px 6px #000}
+.th span{position:absolute;left:0;right:0;bottom:0;padding:8px 12px;font-size:18px;background:linear-gradient(transparent,rgba(0,0,0,.8));border-radius:0 0 12px 12px}
+#keysOv .list{max-width:1100px;width:100%;margin:0 auto}
+#pickGrid .gridIn{grid-template-columns:repeat(6,1fr)}
+.pk{border-radius:16px;border:4px solid transparent;transition:transform .2s;text-align:center;padding-bottom:10px}
+.pk .pt{height:120px;border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.pk .pt img{height:62%;width:auto;max-width:90%}
+.pk .pt .ltr{font-size:52px;font-weight:600}
+.pk div.n{font-size:20px;margin-top:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctx{position:absolute;z-index:25;min-width:380px;background:rgba(18,20,26,.96);border-radius:20px;padding:12px;
+  box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.12);display:none}
+.ctx.open{display:block}
+.ctx .ct{font-size:20px;opacity:.6;padding:8px 18px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:420px}
+.ctx .ci{display:flex;align-items:center;height:62px;padding:0 18px;border-radius:12px;font-size:25px;border:3px solid transparent;white-space:nowrap}
+.ctx .ci svg{width:28px;height:28px;margin-right:16px;flex-shrink:0}
+.ctx .ci.f{background:rgba(255,255,255,.14);border-color:var(--fc)}
+.ctx .ci.dis{opacity:.35}
+.ctx .ci.warn{color:#fca5a5}
+.ctx:after{content:"";position:absolute;left:var(--ax,60px);bottom:-14px;border:14px solid transparent;border-bottom:0;border-top-color:rgba(18,20,26,.96)}
+#hidGrid .gridIn{grid-template-columns:repeat(6,1fr)}
+.hidEmpty{font-size:28px;opacity:.6;padding:60px;text-align:center}
+#learn{position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;flex-direction:column;z-index:30;font-size:40px;gap:24px}
+#learn.open{display:flex}
+#learn small{font-size:24px;opacity:.7}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="bg" id="bgA"></div><div class="bg" id="bgB"></div><div id="dim"></div><div id="vig"></div>
+  <div id="clock"><div id="time">--:--</div><div id="date"></div></div>
+  <div id="weather"></div>
+  <div id="hint"><span></span></div>
+  <div id="bottom">
+    <div id="dock"><div id="clip"><div id="track"></div></div></div>
+    <div id="bar"></div>
+  </div>
+  <div id="panel"><h1>Einstellungen</h1><div class="list" id="rows"><div class="listIn" id="rowsIn"></div></div>
+    <div class="pg">▲▼ wählen · ◀▶ ändern · OK · Zurück schließt<br><span id="devInfo"></span></div></div>
+  <div class="ov" id="bgsel"><h1>Hintergrund wählen</h1><div class="grid" id="bgGrid"><div class="gridIn" id="bgIn"></div></div></div>
+  <div class="ov" id="keysOv"><h1>Tastenbelegung</h1><div class="sub" id="keyStat"></div>
+    <div class="list" id="keyRows"><div class="listIn" id="keyIn"></div></div>
+    <div class="pg">▲▼ Taste wählen · OK App festlegen · Zurück schließt</div></div>
+  <div class="ov" id="pickOv"><h1 id="pickTitle">App wählen</h1><div class="grid" id="pickGrid"><div class="gridIn" id="pickIn"></div></div></div>
+  <div class="ctx" id="ctx"></div>
+  <div class="ov" id="hidOv"><h1>Ausgeblendete Apps</h1><div class="sub">OK = wieder einblenden · Zurück schließt</div>
+    <div class="grid" id="hidGrid"><div class="gridIn" id="hidIn"></div></div></div>
+  <div id="learn"><div>Drücke jetzt die Taste auf der Fernbedienung …</div><small id="learnSub">Zurück = abbrechen</small></div>
+  <div id="saver"><div class="st" id="sTime"></div><div class="sd" id="sDate"></div><div class="sw2" id="sWeather"></div></div>
+  <div id="toast"></div>
+</div>
+<script>
+(function(){
+'use strict';
+var APP_ID='org.tvlauncher.app';
+var $=function(id){return document.getElementById(id)};
+var stage=$('stage');
+
+/* ---------- Vorschau im normalen Browser ---------- */
+var IS_TV=typeof PalmServiceBridge!=='undefined';
+if(!IS_TV){document.body.classList.add('preview');
+  var fit=function(){var s=Math.min(innerWidth/1920,innerHeight/1080);stage.style.transform='scale('+s+')'};
+  addEventListener('resize',fit);fit();}
+
+/* ---------- Hintergründe (Wikimedia Commons, freie Lizenzen) ---------- */
+function wm(f,w){return'https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(f)+'?width='+w}
+var KOSMOS=[['k1','Kosmische Klippen','NASA’s Webb Reveals Cosmic Cliffs, Glittering Landscape of Star Birth.jpg'],
+  ['k2','Milchstraße','ESO - Milky Way.jpg'],['k3','Säulen der Schöpfung','Pillars of creation 2014 HST WFC3-UVIS full-res denoised.jpg'],
+  ['k4','Orionnebel','Orion Nebula - Hubble 2006 mosaic 18000.jpg'],['k5','Sternenhimmel','ESO-VLT-Laser-phot-33a-07.jpg']];
+var NATUR=[['n1','Moraine Lake','The Moraine Lake landscape (Unsplash).jpg'],['n2','Seljalandsfoss','Seljalandsfoss, Suðurland, Islandia, 2014-08-16, DD 201-203 HDR.JPG'],
+  ['n3','Matterhorn','3818 - Riffelberg - Matterhorn viewed from Gornergratbahn.JPG'],['n4','Gullfoss','Gullfoss, Suðurland, Islandia, 2014-08-16, DD 123.JPG'],
+  ['n5','Sonnenaufgang','Moraine Lake Sunrise (7960461442).jpg']];
+var TECHNIK=[['t1','Mikrochip','Silicon chip from a computer laser mouse under a microscope 50х.jpg'],['t2','Chip-Wafer','Micro-chips wafer.jpg'],['t3','Prozessor','Haswell Chip.jpg']];
+var ABSTRAKT=[['a1','Glaswellen','glaswellen'],['a2','Mitternacht','mitternacht'],['a3','Feine Linien','feinlinien'],['a4','Glasscheiben','glasscheiben'],
+  ['a5','Nebel','nebel'],['a6','Horizontlicht','horizont'],['a7','Punktraster','punktraster'],['a8','Dünen','duenen']];
+function mk(a,cat){return{id:a[0],name:a[1],cat:cat,full:wm(a[2],3840),thumb:wm(a[2],500)}}
+function mkLocal(a){return{id:a[0],name:a[1],cat:'abstrakt',local:true,full:'bg/'+a[2]+'.jpg',thumb:'bg/'+a[2]+'_t.jpg'}}
+var CAT={kosmos:KOSMOS.map(function(a){return mk(a,'kosmos')}),natur:NATUR.map(function(a){return mk(a,'natur')}),
+  technik:TECHNIK.map(function(a){return mk(a,'technik')}),abstrakt:ABSTRAKT.map(mkLocal)};
+var GALLERY=CAT.kosmos.concat(CAT.natur,CAT.technik,CAT.abstrakt);
+
+/* ---------- Einstellungen ---------- */
+var COLORS=[['rgba(255,255,255,.25)','Weiß transp.'],['#ffffff','Weiß'],['rgba(0,0,0,0)','Keine'],['#000000','Schwarz'],
+  ['#3b82f6','Blau'],['#22d3ee','Cyan'],['#22c55e','Grün'],['#facc15','Gelb'],['#f97316','Orange'],['#ef4444','Rot'],['#ec4899','Pink'],['#a855f7','Lila']];
+var DEF={tileSize:150,tileWide:170,tileGap:24,tileShape:'rounded',tileStyle:'original',iconScale:62,borderWidth:0,borderColor:0,focusStyle:'glow',
+  focusColor:1,labels:'focus',dockStyle:'glass',dockMargin:40,barShow:true,bg:'k1',bgCustom:'',bgDim:25,bgBlur:0,bgRotate:0,
+  clock24:true,clockSec:false,showDate:true,clockSize:120,weatherOn:true,city:'Rheine',tempUnit:'c',order:[],hidden:[],
+  keymap:{},keyManaged:[],keyLearned:[],
+  preset:'custom',fontFamily:'system',uiScale:100,clockPos:'tl',clockWeight:300,weatherPos:'tr',textShadow:true,
+  tileShadow:true,gloss:false,dockOpacity:30,dockBlur:30,dockRadius:40,barStyle:'pill',barAlign:'split',animSpeed:'normal',
+  kenBurns:false,vignette:false,sortMode:'manual',startFocus:'first',saverMin:0,showConn:true,usage:{},
+  inHdmi1:true,inHdmi2:true,inHdmi3:true,inHdmi4:true,inputNames:true,hideUnplugged:false,focusAnim:'smooth',scrollSpeed:'normal',clockStyle:'classic',clockColor:1,iconMode:'fit',cfgVer:15,autoNewIcons:true,redMenu:true,perfMode:true,tile3d:'off',tile3dStr:50};
+var S={};
+function load(){var o={};try{o=JSON.parse(localStorage.getItem('tvl.settings')||'{}')}catch(e){}
+  for(var k in DEF)S[k]=(o[k]!==undefined)?o[k]:JSON.parse(JSON.stringify(DEF[k]));
+  if(['original','glass','dark','light'].indexOf(S.tileStyle)<0)S.tileStyle='original';
+  if(!o.cfgVer||o.cfgVer<15){S.iconScale=100;if(S.clockPos==='tl')S.clockPos='tlb';S.cfgVer=15}}
+function save(){try{localStorage.setItem('tvl.settings',JSON.stringify(S))}catch(e){}}
+load();
+
+var SCHEMA=[
+ {h:'Design'},
+ {k:'preset',l:'Design-Vorlage',t:'select',o:[['custom','Eigene'],['standard','Standard'],['glas','Glas'],['minimal','Minimal'],['neon','Neon'],['hell','Hell'],['kino','Kino']]},
+ {k:'fontFamily',l:'Schriftart',t:'select',o:[['system','System (LG)'],['sans','Klar'],['serif','Serif'],['round','Rund'],['mono','Technisch']]},
+ {k:'uiScale',l:'Textgröße',t:'range',min:80,max:140,step:5,u:' %'},
+ {k:'textShadow',l:'Text-Schatten',t:'toggle'},
+ {k:'perfMode',l:'Leistungsmodus (flüssiger, ohne Glas-Unschärfe)',t:'toggle'},
+ {k:'animSpeed',l:'Animationen',t:'select',o:[['normal','Normal'],['fast','Schnell'],['off','Aus']]},
+ {k:'vignette',l:'Vignette (Ränder dunkel)',t:'toggle'},
+ {h:'Kacheln'},
+ {k:'tileSize',l:'Kachelhöhe',t:'range',min:80,max:240,step:10,u:' px'},
+ {k:'tileWide',l:'Kachelbreite',t:'range',min:100,max:260,step:10,u:' %'},
+ {k:'tileGap',l:'Abstand',t:'range',min:0,max:64,step:4,u:' px'},
+ {k:'tileShape',l:'Form',t:'select',o:[['square','Eckig'],['rounded','Abgerundet'],['soft','Stark abgerundet'],['pill','Pille'],
+   ['skew','Schräg /'],['skew2','Schräg \\'],['skew-soft','Schräg / (flach)'],['arrow','Pfeil'],
+   ['circle','Rund (Kreis)'],['oval','Oval'],['squircle','Weich-Quadrat'],['leaf','Blatt'],['drop','Tropfen']]},
+ {k:'tileStyle',l:'Kacheldesign',t:'select',o:[['original','Original (App-Farbe)'],['glass','Glas'],['dark','Dunkel'],['light','Hell']]},
+ {k:'iconMode',l:'Icon-Darstellung',t:'select',o:[['fit','Original-Icon, Kachel ausgefüllt'],['fill','Icon über ganze Kachel (zugeschnitten)'],['blur','Original-Icon + unscharfer Rand'],['color','Icon klein auf App-Farbe']]},
+ {k:'iconScale',l:'Icon-Größe',t:'range',min:30,max:130,step:5,u:' %'},
+ {k:'borderWidth',l:'Umrandung',t:'range',min:0,max:10,step:1,u:' px'},
+ {k:'borderColor',l:'Umrandungsfarbe',t:'color'},
+ {k:'focusStyle',l:'Fokus-Effekt',t:'select',o:[['glow','Vergrößern + Leuchten'],['lift','Anheben + Schatten'],['ring','Nur Rahmen']]},
+ {k:'focusColor',l:'Fokusfarbe',t:'color'},
+ {k:'tile3d',l:'3D-Effekt',t:'select',o:[['off','Aus'],['depth','Kachel mit Tiefe'],['cover','Cover-Flow (seitlich gedreht)'],['shelf','Regal (nach hinten geneigt)'],['float','Schweben (Auswahl kommt nach vorn)'],['wave','Welle'],['room','Raum (Perspektive)']]},
+ {k:'tile3dStr',l:'3D-Stärke',t:'range',min:10,max:100,step:10,u:' %'},
+ {k:'focusAnim',l:'Animation beim Kachelwechsel',t:'select',o:[['smooth','Sanft'],['bounce','Federnd'],['pop','Pop'],['flip','3D-Drehen'],['tilt','Wackeln'],['jelly','Gummi'],['pulse','Pulsieren'],['zoom','Fokus-Zoom (Rest gedimmt)'],['none','Keine']]},
+ {k:'scrollSpeed',l:'Scroll-Tempo der Leiste',t:'select',o:[['normal','Normal'],['slow','Langsam (gleitend)'],['fast','Schnell'],['instant','Sofort']]},
+ {k:'labels',l:'App-Namen',t:'select',o:[['focus','Nur bei Auswahl'],['always','Immer'],['off','Aus']]},
+ {k:'tileShadow',l:'Kachel-Schatten',t:'toggle'},
+ {k:'gloss',l:'Glanz-Effekt',t:'toggle'},
+ {h:'Leisten'},
+ {k:'dockStyle',l:'App-Leiste',t:'select',o:[['glass','Glas'],['dark','Dunkel'],['none','Unsichtbar']]},
+ {k:'dockOpacity',l:'Leisten-Deckkraft',t:'range',min:0,max:100,step:5,u:' %'},
+ {k:'dockBlur',l:'Leisten-Unschärfe',t:'range',min:0,max:60,step:5,u:' px'},
+ {k:'dockRadius',l:'Leisten-Rundung',t:'range',min:0,max:80,step:5,u:' px'},
+ {k:'barShow',l:'Eingänge & Einstellungen darunter',t:'toggle'},
+ {k:'barStyle',l:'Knopf-Design',t:'select',o:[['pill','Pille'],['square','Eckig'],['text','Nur Text']]},
+ {k:'barAlign',l:'Knopf-Anordnung',t:'select',o:[['split','Eingänge links, Rest rechts'],['left','Alles links'],['center','Mittig']]},
+ {k:'dockMargin',l:'Abstand unten',t:'range',min:0,max:160,step:10,u:' px'},
+ {h:'Hintergrund'},
+ {t:'bgrow',cat:'kosmos',l:'Kosmos'},
+ {t:'bgrow',cat:'natur',l:'Natur'},
+ {t:'bgrow',cat:'technik',l:'Technik'},
+ {t:'bgrow',cat:'abstrakt',l:'Abstrakt'},
+ {l:'Alle Hintergründe + Bing-Bild des Tages',t:'btn',a:'bgpick'},
+ {k:'bgCustom',l:'Eigene Bild-URL',t:'text'},
+ {k:'bgDim',l:'Abdunkeln',t:'range',min:0,max:80,step:5,u:' %'},
+ {k:'bgBlur',l:'Unschärfe',t:'range',min:0,max:20,step:2,u:' px'},
+ {k:'bgRotate',l:'Automatisch wechseln',t:'select',o:[[0,'Aus'],[15,'alle 15 Min.'],[60,'stündlich'],[1440,'täglich']]},
+ {k:'kenBurns',l:'Langsamer Zoom (bewegt, schaltet Glas-Unschärfe ab)',t:'toggle'},
+ {h:'Uhr & Wetter'},
+ {k:'clock24',l:'24-Stunden-Format',t:'toggle'},
+ {k:'clockSec',l:'Sekunden anzeigen',t:'toggle'},
+ {k:'showDate',l:'Datum anzeigen',t:'toggle'},
+ {k:'clockSize',l:'Uhrgröße',t:'range',min:60,max:220,step:10,u:' px'},
+ {k:'clockPos',l:'Uhr-Position',t:'select',o:[['tlb','Links groß'],['tl','Oben links'],['tc','Oben Mitte'],['cc','Mitte groß']]},
+ {k:'clockStyle',l:'Uhr-Design',t:'select',o:[['classic','Digital – Klassisch'],['bold','Digital – Fett'],['split','Digital – Zweifarbig'],['stack','Digital – Gestapelt'],
+   ['outline','Digital – Umriss'],['neon','Digital – Neon'],['flip','Digital – Klappzahlen'],['lcd','Digital – LCD'],
+   ['thin','Digital – Hauchdünn'],['gradient','Digital – Farbverlauf'],['glass','Digital – Glaskarte'],['retro','Digital – Retro 70er'],
+   ['terminal','Digital – Terminal'],['ring','Digital – Sekundenring'],['words','Digital – In Worten'],
+   ['a-classic','Analog – Klassisch'],['a-minimal','Analog – Minimal'],['a-roman','Analog – Römisch'],['a-modern','Analog – Hell'],['a-sport','Analog – Sport'],
+   ['a-station','Analog – Bahnhofsuhr'],['a-gold','Analog – Gold'],['a-neon','Analog – Neon'],['a-dots','Analog – Punkte']]},
+ {k:'clockColor',l:'Uhr-Farbe',t:'color'},
+ {k:'clockWeight',l:'Uhr-Schriftstärke',t:'select',o:[[200,'Dünn'],[300,'Leicht'],[500,'Normal'],[700,'Fett']]},
+ {k:'weatherOn',l:'Wetter anzeigen',t:'toggle'},
+ {k:'city',l:'Ort',t:'text'},
+ {k:'tempUnit',l:'Einheit',t:'select',o:[['c','°C'],['f','°F']]},
+ {k:'weatherPos',l:'Wetter-Position',t:'select',o:[['tr','Oben rechts'],['tl','Unter der Uhr']]},
+ {h:'Eingänge'},
+ {k:'inHdmi1',l:'HDMI 1 anzeigen',t:'toggle'},
+ {k:'inHdmi2',l:'HDMI 2 (eARC) anzeigen',t:'toggle'},
+ {k:'inHdmi3',l:'HDMI 3 anzeigen',t:'toggle'},
+ {k:'inHdmi4',l:'HDMI 4 anzeigen',t:'toggle'},
+ {k:'inputNames',l:'Gerätenamen übernehmen (wie LG)',t:'toggle'},
+ {k:'showConn',l:'Verbindungsstatus (grüner Punkt)',t:'toggle'},
+ {k:'hideUnplugged',l:'Nicht verbundene Eingänge ausblenden',t:'toggle'},
+ {l:'Eingänge neu einlesen',t:'btn',a:'inputs'},
+ {h:'Verhalten'},
+ {k:'sortMode',l:'App-Reihenfolge',t:'select',o:[['manual','Manuell'],['recent','Zuletzt benutzt zuerst'],['alpha','Alphabetisch']]},
+ {k:'startFocus',l:'Beim Öffnen auswählen',t:'select',o:[['first','Erste App'],['last','Zuletzt benutzte App']]},
+ {k:'saverMin',l:'Uhr-Bildschirmschoner',t:'select',o:[[0,'Aus'],[2,'nach 2 Min.'],[5,'nach 5 Min.'],[10,'nach 10 Min.'],[30,'nach 30 Min.']]},
+ {h:'Fernbedienung, Startseite & TV'},
+ {l:'Tastenbelegung (Tasten → Apps)',t:'btn',a:'keys'},
+ {l:'TV-Einstellungen öffnen (Original)',t:'btn',a:'tvset'},
+ {l:'Launcher als Startseite einrichten',t:'btn',a:'homeOn',dyn:1},
+ {l:'Original-LG-Startseite wiederherstellen',t:'btn',a:'homeOff'},
+ {l:'Original-Startseite einmal öffnen',t:'btn',a:'orig'},
+ {h:'Apps'},
+ {l:'Apps sortieren',t:'btn',a:'sort'},
+ {k:'redMenu',l:'Rote Taste öffnet App-Menü',t:'toggle'},
+ {l:'Ausgeblendete Apps verwalten',t:'btn',a:'hidden'},
+ {l:'Alle ausgeblendeten Apps einblenden',t:'btn',a:'unhide'},
+ {l:'App-Liste neu laden',t:'btn',a:'reload'},
+ {k:'autoNewIcons',l:'Icons neu installierter Apps automatisch laden',t:'toggle'},
+ {l:'App-Icons aktualisieren (mit Diagnose)',t:'btn',a:'icons'},
+ {l:'Alles zurücksetzen',t:'btn',a:'reset'}
+];
+
+var FONTS={system:'"LG Smart UI","Museo Sans","Segoe UI",Roboto,Arial,sans-serif',sans:'Helvetica,Arial,"Liberation Sans",sans-serif',
+  serif:'Georgia,"Times New Roman",serif',round:'"Arial Rounded MT Bold","Varela Round","Nunito","Trebuchet MS",sans-serif',mono:'"Courier New",Courier,monospace'};
+var PRESETS={
+  standard:{clockPos:'tlb',clockSize:120,tileStyle:'original',tileShape:'rounded',focusStyle:'glow',focusColor:1,borderWidth:0,dockStyle:'glass',dockOpacity:30,dockBlur:30,gloss:false,tileShadow:true,vignette:false,fontFamily:'system',clockWeight:300,labels:'focus',barStyle:'pill',bgDim:25},
+  glas:{bgDim:25,clockPos:'tlb',clockSize:120,tileStyle:'glass',tileShape:'soft',focusStyle:'glow',focusColor:1,borderWidth:1,borderColor:0,dockStyle:'glass',dockOpacity:45,dockBlur:50,gloss:true,tileShadow:false,vignette:false,barStyle:'pill',labels:'focus'},
+  minimal:{bgDim:25,clockPos:'tlb',clockSize:120,tileStyle:'dark',tileShape:'square',focusStyle:'ring',focusColor:1,borderWidth:0,dockStyle:'none',gloss:false,tileShadow:false,vignette:false,fontFamily:'sans',clockWeight:200,labels:'focus',barStyle:'text'},
+  neon:{bgDim:25,clockPos:'tlb',clockSize:120,tileStyle:'dark',tileShape:'soft',focusStyle:'glow',focusColor:5,borderWidth:2,borderColor:11,dockStyle:'dark',dockOpacity:30,gloss:false,tileShadow:false,vignette:true,clockWeight:200,barStyle:'pill'},
+  hell:{clockPos:'tlb',clockSize:120,tileStyle:'light',tileShape:'rounded',focusStyle:'lift',focusColor:4,borderWidth:0,dockStyle:'glass',dockOpacity:70,dockBlur:40,gloss:false,tileShadow:true,vignette:false,bgDim:5,barStyle:'pill'},
+  kino:{tileStyle:'original',tileShape:'rounded',focusStyle:'lift',focusColor:7,borderWidth:0,dockStyle:'none',gloss:false,tileShadow:true,vignette:true,bgDim:50,labels:'off',clockPos:'tc',clockSize:90,barStyle:'text'}
+};
+function applyPreset(n){var p=PRESETS[n];if(!p)return;for(var k in p)S[k]=p[k];save();applyStyle();render();buildRows()}
+function applyStyle(){
+  var r=document.documentElement.style;
+  r.setProperty('--ts',S.tileSize+'px');r.setProperty('--tw',S.tileWide/100);r.setProperty('--tg',S.tileGap+'px');
+  var T=S.tileSize,rad={square:'6px',rounded:Math.round(T*.16)+'px',soft:Math.round(T*.3)+'px',pill:Math.round(T/2)+'px',
+    circle:'50%',oval:'50%',squircle:'38%',leaf:Math.round(T*.5)+'px 6px '+Math.round(T*.5)+'px 6px',drop:'50% 50% 50% 8px',
+    skew:'0',skew2:'0','skew-soft':'0',arrow:'0'}[S.tileShape]||'24px';
+  r.setProperty('--sk',Math.round(T*(S.tileShape==='skew-soft'?.16:.28))+'px');
+  r.setProperty('--tr',rad);r.setProperty('--bw',S.borderWidth+'px');
+  r.setProperty('--bc',COLORS[S.borderColor][0]);r.setProperty('--fc',COLORS[S.focusColor][0]==='rgba(0,0,0,0)'?'#fff':COLORS[S.focusColor][0]);
+  r.setProperty('--is',S.iconScale+'%');r.setProperty('--dm',S.dockMargin+'px');
+  r.setProperty('--dim',S.bgDim/100);r.setProperty('--blur',S.bgBlur+'px');r.setProperty('--clk',S.clockSize+'px');
+  r.setProperty('--d3',S.tile3dStr/100);
+  $('dock').className='d3-'+S.tile3d+' shp-'+S.tileShape+(/^(skew|skew2|skew-soft|arrow)$/.test(S.tileShape)?' shp-cut':'')+' im-'+S.iconMode+' '+S.dockStyle+' st-'+S.tileStyle+' fx-'+S.focusStyle+' lb-'+S.labels+(S.tileShadow?' tshadow':'')+(S.gloss?' gloss':'');
+  $('bar').className='bs-'+S.barStyle+' ba-'+S.barAlign+(S.barShow?'':' hide');
+  r.setProperty('--dop',S.dockOpacity/250);r.setProperty('--dopd',Math.min(.95,S.dockOpacity/55));
+  r.setProperty('--dbl',S.dockBlur+'px');r.setProperty('--drad',S.dockRadius+'px');r.setProperty('--cw',S.clockWeight);
+  r.setProperty('--font',FONTS[S.fontFamily]||FONTS.system);
+  stage.className=(S.textShadow?'':'noshadow ')+(S.kenBurns?'kb ':'')+(S.vignette?'vig ':'')+'anim-'+S.animSpeed+(S.clockPos==='tlb'?' cl-big':'')+(S.perfMode?' perf':'')+(S.bgBlur>0&&!S.kenBurns?' bgblur':'');
+  $('clock').className='pos-'+S.clockPos;$('weather').className='wp-'+S.weatherPos;
+  r.setProperty('--uz',S.uiScale/100);
+  var cc=COLORS[S.clockColor]?COLORS[S.clockColor][0]:'#fff';r.setProperty('--cc',(cc==='rgba(0,0,0,0)'||cc.indexOf('.25')>0)?'#fff':cc);
+  r.setProperty('--tsp',{normal:'.35s',slow:'.7s',fast:'.18s',instant:'0s'}[S.scrollSpeed]||'.35s');
+  $('bottom').className='fa-'+S.focusAnim;
+  $('weather').classList.toggle('hide',!S.weatherOn);$('date').classList.toggle('hide',!S.showDate);
+  POS=null;setTimeout(scrollDock,30);
+}
+
+/* ---------- Luna-Dienste (webOS) ---------- */
+var bridges=[];
+function luna(uri,params){return new Promise(function(res,rej){
+  if(!IS_TV){rej({errorText:'kein webOS'});return}
+  var b=new PalmServiceBridge(),done=false;bridges.push(b);
+  var fin=function(){done=true;var i=bridges.indexOf(b);if(i>=0)bridges.splice(i,1)};
+  b.onservicecallback=function(m){if(done)return;fin();var r;try{r=JSON.parse(m)}catch(e){r={returnValue:false,errorText:m}}
+    if(r.returnValue===false)rej(r);else res(r)};
+  b.call(uri,JSON.stringify(params||{}));
+  setTimeout(function(){if(!done){fin();rej({errorText:'Zeitüberschreitung'})}},10000);
+})}
+function sh(s){return "'"+String(s).replace(/'/g,"'\\''")+"'"}
+function rootExec(cmd){return luna('luna://org.webosbrew.hbchannel.service/exec',{command:cmd})}
+function rootLuna(uri,params){
+  return rootExec('luna-send -n 1 '+uri+' '+sh(JSON.stringify(params||{})))
+  .then(function(r){var s=r.stdoutString||'';var i=s.indexOf('{');var o=JSON.parse(s.slice(i));if(o.returnValue===false)throw o;return o});
+}
+function tryChain(fns){var p=Promise.reject();fns.forEach(function(f){p=p.catch(f)});return p}
+
+function listApps(){
+  return tryChain([
+    function(){return luna('luna://com.webos.applicationManager/listLaunchPoints',{})},
+    function(){return luna('luna://com.webos.service.applicationmanager/listLaunchPoints',{})},
+    function(){return rootLuna('luna://com.webos.applicationManager/listLaunchPoints',{})}
+  ]).then(function(r){return r.launchPoints||[]});
+}
+var lastLaunchT=0;
+function launch(app){
+  if(Date.now()-lastLaunchT<600)return;lastLaunchT=Date.now(); // doppelte Auslösung (Taste + Zeiger) verhindern
+  if(app.lid||app.id){S.usage=S.usage||{};S.usage[app.lid||app.id]=Date.now();save()}
+  if(!IS_TV){toast('Vorschau: würde „'+app.title+'“ starten');return}
+  var p={id:app.id};if(app.params&&Object.keys(app.params).length)p.params=app.params;
+  tryChain([
+    function(){return luna('luna://com.webos.applicationManager/launch',p)},
+    function(){return luna('luna://com.webos.service.applicationmanager/launch',p)},
+    function(){return rootLuna('luna://com.webos.applicationManager/launch',p)}
+  ]).catch(function(e){toast('Start fehlgeschlagen: '+(e.errorText||e.errorCode||'unbekannt'))});
+}
+
+/* ---------- Apps & Eingänge ---------- */
+var APPS=[],INPUTS=[],VIS=[],focus=0,barFocus=0,moving=false,mode='apps';
+var INPUT_RE=/^com\.webos\.app\.(hdmi\d*|livetv|externalinput\.|component|composite|av\d*|scart|rgb)/i;
+var DEMO=[['YouTube','#ff0000'],['Netflix','#000000'],['Prime Video','#00a8e1'],['Disney+','#0e1a4f'],['Spotify','#191414'],
+  ['TV Browser','#3b82f6'],['Plex','#1f1f1f'],['Fotos & Videos','#7c3aed'],['Musik','#ec4899'],['Homebrew Channel','#0f766e'],['Wetter','#0ea5e9'],['ARD Mediathek','#003480']];
+// Eingänge des LG 82UP80009LA: 4x HDMI (eARC an HDMI 2). Live TV bewusst ausgelassen.
+var TV_INPUTS=[{id:'com.webos.app.hdmi1',title:'HDMI 1',k:'inHdmi1'},{id:'com.webos.app.hdmi2',title:'HDMI 2',k:'inHdmi2',sub:'eARC'},
+  {id:'com.webos.app.hdmi3',title:'HDMI 3',k:'inHdmi3'},{id:'com.webos.app.hdmi4',title:'HDMI 4',k:'inHdmi4'}];
+var ALL_INPUTS=TV_INPUTS.map(function(t){return{id:t.id,lid:t.id,title:t.title,k:t.k,sub:t.sub,connected:null,bgColor:'#1f2937',icon:''}});
+var inputSig='';
+function pickName(o){if(!o||typeof o!=='object')return'';var n=o.osdName||o.deviceName||o.name||o.title||o.label||'';
+  n=String(n).trim();return(!n||/^(SIMPLINK|CEC|HDMI ?_?\d*|unknown|-)$/i.test(n))?'':n}
+function portOf(o){var p=o.portId!==undefined?o.portId:(o.port!==undefined?o.port:o.hdmiPort);
+  if(p!==undefined&&p!==null&&String(p)!==''){p=parseInt(p,10);if(p>=1&&p<=4)return p;if(p>=0&&p<=3)return p+1}
+  var a=String(o.physicalAddr||o.physicalAddress||'').match(/^(\d)/);return a?+a[1]:0}
+function devType(str){str=String(str||'').toLowerCase();
+  if(/game|console|playstation|xbox|switch|nintendo/.test(str))return'game';
+  if(/pc|computer|mac|laptop/.test(str))return'pc';
+  if(/sound|audio|receiver|avr|stereo|arc|speaker|sonos|denon|yamaha/.test(str))return'audio';
+  if(/blu|bd|dvd|disc|player/.test(str))return'disc';
+  if(/stb|settop|set-top|box|cable|sat|fire ?tv|apple ?tv|chromecast|shield|stick|ott/.test(str))return'box';
+  return''}
+function loadInputs(){
+  if(!IS_TV){ALL_INPUTS[0].connected=true;ALL_INPUTS[0].devName='PlayStation 5';ALL_INPUTS[0].type='game';
+    ALL_INPUTS[1].connected=true;ALL_INPUTS[1].devName='Soundbar';ALL_INPUTS[1].type='audio';
+    ALL_INPUTS[2].connected=true;ALL_INPUTS[2].devName='Fire TV Stick';ALL_INPUTS[2].type='box';ALL_INPUTS[3].connected=false;render();return}
+  var call=function(uri){return tryChain([function(){return luna(uri,{})},function(){return rootLuna(uri,{})}])};
+  // 1) Eingangs-Manager: Bezeichnung, Symbol, Stecker, SIMPLINK-Geräte (subList)
+  var p1=call('luna://com.webos.service.eim/getAllInputStatus').then(function(r){
+    var names={};
+    (r.devices||r.inputs||r.inputSourceList||[]).forEach(function(d){
+      var n=String(d.id||d.inputId||d.appId||'').match(/HDMI_?(\d)/i);if(!n)return;var m=ALL_INPUTS[+n[1]-1];if(!m)return;
+      if(typeof d.hdmiPlugIn==='boolean')m.connected=d.hdmiPlugIn;
+      else if(typeof d.connected==='boolean')m.connected=d.connected;
+      else if(d.subCount!==undefined)m.connected=d.subCount>0;
+      var lbl=String(d.label||'').trim();m.label=(lbl&&!/^HDMI ?_?\d$/i.test(lbl))?lbl:'';
+      m.type=devType(d.icon)||devType(d.deviceType)||m.type||'';
+      var list=[];(d.subList||[]).forEach(function(x){var nm=pickName(x);if(nm&&list.indexOf(nm)<0)list.push(nm);
+        if(!m.type)m.type=devType(x.cecpDevType===5?'audio':'')||devType(nm)});
+      names[m.id]=list;
+    });
+    return names;
+  }).catch(function(){return{}});
+  // 2) SIMPLINK / HDMI-CEC: OSD-Namen der angeschlossenen Geräte
+  var p2=call('luna://com.webos.service.tv.externaldevice/getExternalInputStatusList').then(function(r){
+    var names={},cec=(r.cec&&(r.cec.cecDeviceList||r.cec.deviceList))||r.cecDeviceList||[];
+    cec.forEach(function(x){var nm=pickName(x),port=portOf(x);if(!nm||!port)return;var id=ALL_INPUTS[port-1].id;
+      (names[id]=names[id]||[]);if(names[id].indexOf(nm)<0)names[id].push(nm)});
+    return names;
+  }).catch(function(){return{}});
+  Promise.all([p1,p2]).then(function(res){
+    ALL_INPUTS.forEach(function(m){
+      var l=(res[0][m.id]||[]).slice();(res[1][m.id]||[]).forEach(function(n){if(l.indexOf(n)<0)l.push(n)});
+      // wie bei LG: Geräte hinter einem Receiver mit „/“ verbinden
+      m.devName=l.slice(0,2).join(' / ');
+      if(!m.type&&m.devName)m.type=devType(m.devName);
+    });
+    var sig=JSON.stringify(ALL_INPUTS.map(function(m){return[m.label,m.devName,m.connected,m.type]}));
+    if(sig!==inputSig){inputSig=sig;render()}
+  });
+}
+function inputName(a){
+  if(S.inputNames&&a.label)return a.label;          // vom Nutzer im LG-Menü vergebener Name
+  if(S.inputNames&&a.devName)return a.devName;      // SIMPLINK-Gerätename (z. B. PlayStation 5)
+  return a.title}
+function inputSub(a){var n=inputName(a);return n!==a.title?a.title:''}
+function visInputs(){return ALL_INPUTS.filter(function(a){return S[a.k]&&!(S.hideUnplugged&&a.connected===false)})}
+function iconUrl(p){if(!p)return'';if(p.charAt(0)==='/')return'file://'+p;return p}
+var appsLoadedOnce=false,iconSig='';
+// webOS 6 erlaubt Apps keinen Zugriff auf fremde App-Ordner -> Icons per Root in den eigenen Ordner kopieren
+function appDir(){return decodeURIComponent(location.pathname).replace(/\/[^\/]*$/,'')}
+function safeName(id){return String(id).replace(/[^a-zA-Z0-9._-]/g,'_')}
+// Icons per Root einlesen und als Bilddaten einbetten (kein Dateizugriff der App nötig)
+var ICONDATA={},iconDB=null;
+function idbOpen(){return new Promise(function(res){try{var r=indexedDB.open('tvl',2);
+  r.onupgradeneeded=function(){var d=r.result;if(!d.objectStoreNames.contains('icons'))d.createObjectStore('icons');if(!d.objectStoreNames.contains('misc'))d.createObjectStore('misc')};r.onsuccess=function(){iconDB=r.result;res(iconDB)};r.onerror=function(){res(null)}}catch(e){res(null)}})}
+function idbPut(k,v){if(!iconDB)return;try{iconDB.transaction('icons','readwrite').objectStore('icons').put(v,k)}catch(e){}}
+function idbMisc(k,v){ // kleiner Speicher für z. B. das Hintergrundbild
+  if(!iconDB)return Promise.resolve(null);
+  return new Promise(function(res){try{var st=iconDB.transaction('misc',v===undefined?'readonly':'readwrite').objectStore('misc');
+    var rq=v===undefined?st.get(k):st.put(v,k);rq.onsuccess=function(){res(v===undefined?rq.result:null)};rq.onerror=function(){res(null)}}catch(e){res(null)}})}
+var ICONURL={};
+function toBlob(v,mime){
+  if(v&&typeof v==='object'&&v.size!==undefined)return v; // schon Blob
+  try{var m=String(v).match(/^data:([^;]+);base64,(.*)$/);var b=atob(m?m[2]:v),n=b.length,u=new Uint8Array(n);
+    for(var i=0;i<n;i++)u[i]=b.charCodeAt(i);return new Blob([u],{type:m?m[1]:(mime||'image/png')})}catch(e){return null}
+}
+function iconUrlFor(k){
+  if(ICONURL[k])return ICONURL[k];var v=ICONDATA[k];if(!v)return'';
+  var b=toBlob(v,mimeOf(k));if(!b)return'';
+  if(typeof v==='string'){ICONDATA[k]=b;idbPut(k,b)} // alte Text-Einträge einmalig auf Blob umstellen
+  return(ICONURL[k]=URL.createObjectURL(b));
+}
+function idbClear(){if(!iconDB)return;try{iconDB.transaction('icons','readwrite').objectStore('icons').clear()}catch(e){}}
+function loadIconCache(){
+  var t=new Promise(function(res){setTimeout(res,1200)}); // nie länger als 1,2 s warten
+  var p=idbOpen().then(function(db){
+    // alte Version: Icons lagen im localStorage -> einmalig umziehen
+    try{var old=localStorage.getItem('tvl.icons');if(old){var o=JSON.parse(old);for(var k in o){ICONDATA[k]=o[k];idbPut(k,o[k])}localStorage.removeItem('tvl.icons')}}catch(e){}
+    if(!db)return;
+    return new Promise(function(res){try{var req=db.transaction('icons','readonly').objectStore('icons').openCursor();
+      req.onsuccess=function(){var c=req.result;if(c){ICONDATA[c.key]=c.value;c.continue()}else res()};req.onerror=function(){res()}}catch(e){res()}});
+  });
+  return Promise.race([p,t]);
+}
+function applyIcons(){APPS.forEach(function(a){var k=resolveSrc(a),u=ICONDATA[k]?iconUrlFor(k):'';a.icon=u||(IS_TV?'':a.icon)})}
+var iconDiag='noch nicht geladen',iconBusy=false;
+function mimeOf(p){return/\.jpe?g$/i.test(p)?'image/jpeg':(/\.svg$/i.test(p)?'image/svg+xml':(/\.webp$/i.test(p)?'image/webp':'image/png'))}
+function resolveSrc(a){var x=a.src||'';if(x&&x.charAt(0)!=='/'&&!/^https?:/i.test(x)&&a.folder)x=a.folder.replace(/\/$/,'')+'/'+x;return x}
+function readIcon(path){
+  return rootExec('cat '+sh(path)).then(function(r){
+    if(r.stdoutBytes)return r.stdoutBytes;
+    return rootExec('base64 '+sh(path)+' | tr -d "\\n"').then(function(r2){var b=(r2.stdoutString||'').replace(/\s+/g,'');if(!b)throw{errorText:(r2.stderrString||'leere Antwort').slice(0,80)};return b});
+  });
+}
+function syncIcons(force){
+  if(!IS_TV)return;
+  if(force){ICONDATA={};for(var u in ICONURL)URL.revokeObjectURL(ICONURL[u]);ICONURL={};idbClear()}
+  applyIcons();render();
+  if(iconBusy)return;
+  var todo=APPS.filter(function(a){var k=resolveSrc(a);return k&&k.charAt(0)==='/'&&!ICONDATA[k]});
+  if(!todo.length){iconDiag='alle '+APPS.length+' Icons gespeichert';return}
+  iconBusy=true;var i=0,running=0,ok=0,err=0,lastErr='',done=false;
+  var finish=function(){if(done)return;done=true;iconBusy=false;render();
+    iconDiag=ok+' Icons geladen, '+err+' Fehler'+(lastErr?' ('+lastErr+')':'');
+    if(err&&!ok)toast('App-Icons konnten nicht geladen werden: '+lastErr);else if(force)toast('App-Icons aktualisiert: '+ok)};
+  var next=function(){
+    if(i>=todo.length){if(running===0)finish();return}
+    var a=todo[i++],k=resolveSrc(a);running++;
+    readIcon(k).then(function(b64){var bl=toBlob(b64,mimeOf(k));if(!bl)throw{errorText:'Bilddaten ungültig'};ICONDATA[k]=bl;idbPut(k,bl);
+      if(ICONURL[k]){URL.revokeObjectURL(ICONURL[k]);delete ICONURL[k]}var d=iconUrlFor(k);
+      APPS.forEach(function(x){if(resolveSrc(x)===k)x.icon=d});ok++;if(ok%6===0)render()})
+    .catch(function(e){err++;lastErr=(e&&(e.errorText||e.message))||'Fehler'})
+    .then(function(){running--;next()});
+  };
+  for(var n=0;n<4;n++)next();
+}
+function resolveFolders(){ // relative Icon-Pfade über den App-Ordner auflösen
+  if(!APPS.some(function(a){return a.src&&a.src.charAt(0)!=='/'&&!/^https?:/i.test(a.src)}))return Promise.resolve();
+  return tryChain([function(){return luna('luna://com.webos.applicationManager/listApps',{})},
+                   function(){return rootLuna('luna://com.webos.applicationManager/listApps',{})}])
+    .then(function(r){var m={};(r.apps||[]).forEach(function(x){m[x.id]=x.folderPath});APPS.forEach(function(a){if(m[a.id])a.folder=m[a.id]});applyIcons()})
+    .catch(function(){});
+}
+var appSig='';
+function stripApp(a){return{id:a.id,lid:a.lid,title:a.title,src:a.src,bgColor:a.bgColor,params:a.params,folder:a.folder}}
+function firstFocus(){if(appsLoadedOnce)return;appsLoadedOnce=true;computeVis();if(S.startFocus==='last')focus=lastUsedIndex()}
+function loadApps(){
+  if(!IS_TV){
+    APPS=DEMO.map(function(d,i){return{id:'demo.'+i,lid:'demo.'+i,title:d[0],bgColor:d[1],icon:'demo-icons/'+i+'.png'}});
+    firstFocus();render();return}
+  // 1) sofort die zuletzt bekannte App-Liste zeigen (schneller Start)
+  if(!APPS.length){try{var c=JSON.parse(localStorage.getItem('tvl.apps')||'null');
+    if(c&&c.length){APPS=c;appSig=JSON.stringify(c.map(function(a){return[a.lid,a.title,a.src]}));applyIcons();firstFocus();render()}}catch(e){}}
+  // 2) aktuelle Liste vom Fernseher holen und nur bei Änderungen neu zeichnen
+  listApps().then(function(lps){
+    var all=lps.filter(function(l){return l.id!==APP_ID&&l.title&&l.id!=='com.palm.app.settings'}).map(function(l){
+      var src=l.largeIcon||l.mediumLargeIcon||l.extraLargeIcon||l.icon||'';
+      return{id:l.id,lid:l.launchPointId||l.id,title:l.title,src:src.replace(/^file:\/\//,''),icon:iconUrl(src),
+        bgColor:l.bgColor||l.iconColor||'#334155',params:l.params}});
+    var apps=all.filter(function(a){return!INPUT_RE.test(a.id)});
+    var old={};APPS.forEach(function(a){old[a.lid]=a});apps.forEach(function(a){if(old[a.lid]&&old[a.lid].folder)a.folder=old[a.lid].folder});
+    var sig=JSON.stringify(apps.map(function(a){return[a.lid,a.title,a.src]}));
+    APPS=apps;applyIcons();firstFocus();
+    if(sig!==appSig){appSig=sig;render();try{localStorage.setItem('tvl.apps',JSON.stringify(APPS.map(stripApp)))}catch(e){}}
+    resolveFolders().then(function(){if(S.autoNewIcons)syncIcons(false)});
+  }).catch(function(e){if(!APPS.length){toast('App-Liste nicht verfügbar: '+(e.errorText||'Fehler'));render()}});
+}
+function computeVis(){
+  var ord=S.order,u=S.usage||{};
+  INPUTS=visInputs();
+  VIS=APPS.filter(function(a){return S.hidden.indexOf(a.lid)<0}).sort(function(a,b){
+    if(S.sortMode==='alpha')return a.title.localeCompare(b.title);
+    if(S.sortMode==='recent'){var d=(u[b.lid]||0)-(u[a.lid]||0);if(d)return d}
+    var ia=ord.indexOf(a.lid),ib=ord.indexOf(b.lid);ia=ia<0?9999:ia;ib=ib<0?9999:ib;return ia-ib});
+}
+function lastUsedIndex(){var best=-1,t=0;VIS.forEach(function(a,i){var v=(S.usage||{})[a.lid]||0;if(v>t){t=v;best=i}});return best<0?0:best}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function iconHtml(a,blur){
+  var l='<div class="ltr">'+esc(a.title.charAt(0))+'</div>';
+  if(!a.icon)return l;
+  return(blur?'<div class="ibg" style="background-image:url(\''+esc(a.icon)+'\')"></div>':'')+
+    '<img src="'+esc(a.icon)+'" data-l="'+esc(a.lid||a.id)+'" onload="window.__tvlIco&&__tvlIco(this)" onerror="this.outerHTML=\'<div class=ltr>'+esc(a.title.charAt(0))+'</div>\'">';
+}
+/* Randfarbe des Icons ermitteln, damit die breite Kachel nahtlos gefüllt ist */
+var COLC={};try{COLC=JSON.parse(localStorage.getItem('tvl.colors')||'{}')}catch(e){}
+window.__tvlIco=function(img){
+  if(S.iconMode!=='fit')return;var id=img.getAttribute('data-l');
+  if(COLC[id]){img.parentNode.style.background=COLC[id];return}
+  try{var c=document.createElement('canvas');c.width=c.height=8;var x=c.getContext('2d');x.drawImage(img,0,0,8,8);
+    var d=x.getImageData(0,0,8,8).data,pts=[0,7,56,63,3,59],r=0,g=0,b=0,n=0;
+    pts.forEach(function(k){var i=k*4;if(d[i+3]>200){r+=d[i];g+=d[i+1];b+=d[i+2];n++}});
+    if(n){var col='rgb('+Math.round(r/n)+','+Math.round(g/n)+','+Math.round(b/n)+')';COLC[id]=col;img.parentNode.style.background=col;
+      try{localStorage.setItem('tvl.colors',JSON.stringify(COLC))}catch(e){}}
+  }catch(e){}
+};
+var ICO={
+ gear:'<svg viewBox="0 0 24 24" fill="#fff"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>',
+ tv:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4M7 8.5h6M15.5 8.5h1.5M7 12.5h2M11.5 12.5h5.5"/></svg>',
+ hdmi:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"><path d="M3 8h18v5l-3 3H6l-3-3z"/><path d="M7 11h10" stroke-linecap="round"/></svg>',
+ ant:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M8 3l4 6 4-6"/></svg>',
+ game:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12a4 4 0 0 1 3.9 4.8l-.8 3.8A2.5 2.5 0 0 1 16.8 18L15 16H9l-1.8 2a2.5 2.5 0 0 1-4.3-1.4l-.8-3.8A4 4 0 0 1 6 8z"/><path d="M7.5 11v3M6 12.5h3"/><circle cx="16" cy="11.5" r=".6" fill="#fff"/><circle cx="17.5" cy="13.5" r=".6" fill="#fff"/></svg>',
+ pc:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>',
+ audio:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><rect x="2.5" y="9" width="19" height="7" rx="2.5"/><circle cx="7.5" cy="12.5" r="1.5"/><circle cx="16.5" cy="12.5" r="1.5"/></svg>',
+ disc:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>',
+ box:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="8" width="18" height="9" rx="2"/><path d="M7 12.5h.01M17 12.5h-4"/></svg>',
+ remote:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="19" rx="4"/><circle cx="12" cy="8" r="2"/><path d="M10 13h.01M14 13h.01M10 16h.01M14 16h.01"/></svg>'
+};
+function render(){
+  computeVis();
+  var h='';
+  VIS.forEach(function(a,i){
+    var bgc=(S.iconMode==='fit'&&COLC[a.lid])||a.bgColor||'#334155';
+    h+='<div class="app" data-i="'+i+'"><div class="tile" style="background:'+esc(bgc)+'">'+iconHtml(a,S.iconMode==='blur')+'</div><div class="lbl">'+esc(a.title)+'</div></div>';
+  });
+  if(!VIS.length)h='<div style="font-size:26px;opacity:.7;padding:40px">Keine Apps gefunden</div>';
+  $('track').innerHTML=h;POS=null;
+  // untere Leiste
+  var b='';
+  INPUTS.forEach(function(a,i){
+    var dot=(S.showConn&&a.connected!==null)?'<span class="dot-c'+(a.connected?'':' off')+'"></span>':'';
+    var sub=inputSub(a);
+    b+='<div class="pill inp'+(a.connected===false?' dimp':'')+'" data-b="'+i+'">'+(ICO[a.type]||ICO.hdmi)+'<span class="tx"><span class="nm">'+esc(inputName(a))+'</span>'+(sub?'<span class="sb">'+esc(sub)+'</span>':'')+'</span>'+dot+'</div>';
+  });
+  b+='<div class="sp"></div>';
+  b+='<div class="pill util" data-b="'+INPUTS.length+'">'+ICO.remote+'<span class="lb">Tasten</span></div>';
+  b+='<div class="pill util" data-b="'+(INPUTS.length+1)+'">'+ICO.tv+'<span class="lb">TV-Einstellungen</span></div>';
+  b+='<div class="pill util" data-b="'+(INPUTS.length+2)+'">'+ICO.gear+'<span class="lb">Launcher</span></div>';
+  $('bar').innerHTML=b;
+  if(focus>=VIS.length)focus=Math.max(0,VIS.length-1);
+  if(barFocus>INPUTS.length+2)barFocus=INPUTS.length+2;
+  markFocus();
+}
+function markFocus(){
+  var els=$('track').children;
+  for(var i=0;i<els.length;i++){els[i].classList.toggle('f',i===focus&&mode==='apps');els[i].classList.toggle('mv',moving&&i===focus);
+    els[i].classList.toggle('l',i<focus);els[i].classList.toggle('r',i>focus)}
+  var ps=$('bar').querySelectorAll('.pill');
+  for(var j=0;j<ps.length;j++)ps[j].classList.toggle('f',mode==='bar'&&+ps[j].getAttribute('data-b')===barFocus);
+  scrollDock();
+}
+var POS=null,trackX=0;
+function measure(){ // Kachelpositionen einmal messen statt bei jedem Tastendruck
+  var tr=$('track'),els=tr.children;POS={avail:$('clip').clientWidth,full:tr.scrollWidth,items:[]};
+  for(var i=0;i<els.length;i++)POS.items.push({l:els[i].offsetLeft,w:els[i].offsetWidth});
+}
+function scrollDock(){ // Apps laufen nach rechts aus dem Bild weiter
+  if(!POS||POS.items.length!==$('track').children.length)measure();
+  var it=POS.items[focus];if(!it)return;
+  var tr=$('track'),avail=POS.avail,full=POS.full;
+  if(full<=avail){if(trackX){trackX=0;tr.style.transform=''}return}
+  var x=trackX,pad=S.tileSize*S.tileWide/100*.6;
+  if(it.l+it.w+pad>x+avail)x=it.l+it.w+pad-avail;
+  if(it.l-pad<x)x=it.l-pad;
+  x=Math.max(0,Math.min(x,full-avail+60));
+  if(x!==trackX){trackX=x;tr.style.transform='translateX('+(-x)+'px)'}
+}
+function saveOrder(){S.order=VIS.map(function(a){return a.lid});
+  APPS.forEach(function(a){if(S.order.indexOf(a.lid)<0)S.order.push(a.lid)});save()}
+function startMove(){if(!VIS.length||moving)return;if(S.sortMode!=='manual'){toast('Verschieben geht nur bei App-Reihenfolge „Manuell“');return}mode='apps';moving=true;markFocus();hint('◀ ▶ verschieben · OK fertig · ROT ausblenden')}
+function endMove(){moving=false;saveOrder();markFocus();hint('')}
+function moveBy(d){var j=focus+d;if(j<0||j>=VIS.length)return;var t=VIS[focus];VIS[focus]=VIS[j];VIS[j]=t;
+  S.order=VIS.map(function(a){return a.lid});focus=j;var keep=moving;render();moving=keep;markFocus()}
+/* ---------- Kontextmenü (rote Taste) ---------- */
+var CICO={open:'<svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>',
+ move:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l-3 3 3 3M19 9l3 3-3 3M2 12h20"/></svg>',
+ hide:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>',
+ show:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+ list:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
+ uninst:'<svg viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>',
+ close:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'};
+var CTX=[],cFocus=0,ctxApp=null;
+function hiddenApps(){return APPS.filter(function(a){return S.hidden.indexOf(a.lid)>=0}).sort(function(a,b){return a.title.localeCompare(b.title)})}
+function openCtx(){
+  var a=VIS[focus];if(!a)return;ctxApp=a;var nh=hiddenApps().length;
+  CTX=[{k:'open',l:'Öffnen'},{k:'move',l:'Verschieben',dis:S.sortMode!=='manual'},{k:'hide',l:'Ausblenden'},
+       {k:'list',l:'Einblenden – ausgeblendete Apps ('+nh+')',dis:!nh},
+       {k:'uninst',l:uninstLabel(a),dis:!canUninstall(a)},{k:'close',l:'Abbrechen'}];
+  cFocus=0;mode='ctx';drawCtx();posCtx();
+}
+function posCtx(){ // über der gewählten Kachel anzeigen
+  var el=$('track').children[focus],c=$('ctx'),r=el.querySelector('.tile').getBoundingClientRect(),sr=stage.getBoundingClientRect(),sc=sr.width/1920;
+  var x=(r.left-sr.left)/sc,w=c.offsetWidth,left=Math.max(30,Math.min(1890-w,x+(r.width/sc)/2-w/2));
+  c.style.left=left+'px';c.style.top=Math.max(20,(r.top-sr.top)/sc-c.offsetHeight-26)+'px';
+  c.style.setProperty('--ax',Math.max(24,Math.min(w-52,x+(r.width/sc)/2-left-14))+'px');
+}
+/* ---------- Deinstallieren ---------- */
+var PROTECT=/^(org\.webosbrew\.hbchannel|org\.webosbrew\.inputhook)/; // Root-Zugang nicht versehentlich entfernen
+function appKind(a){var p=a.src||a.folder||'';if(/^\/usr\/palm\//.test(p))return'system';if(/\/media\/developer\//.test(p))return'dev';if(/\/media\/cryptofs\//.test(p))return'store';return'unknown'}
+function canUninstall(a){return appKind(a)!=='system'&&!PROTECT.test(a.id)&&a.id!==APP_ID}
+function uninstLabel(a){if(appKind(a)==='system')return'Deinstallieren (Systemapp – nicht möglich)';if(PROTECT.test(a.id))return'Deinstallieren (geschützt – Root-Zugang)';return'Deinstallieren'}
+function askUninstall(a){
+  ctxApp=a;CTX=[{k:'uyes',l:'Ja, „'+a.title+'“ deinstallieren'},{k:'close',l:'Nein, abbrechen'}];cFocus=1;mode='ctx';drawCtx();posCtx();
+}
+function uninstall(a){
+  if(!IS_TV){toast('Vorschau: würde „'+a.title+'“ deinstallieren');return}
+  toast('„'+a.title+'“ wird deinstalliert …');
+  var kind=appKind(a),p={id:a.id,subscribe:false};
+  var store=function(){return rootLuna('luna://com.webos.appInstallService/remove',p)},
+      dev=function(){return rootLuna('luna://com.webos.appInstallService/dev/remove',p)};
+  var chain=kind==='dev'?[dev,store]:[store,dev];
+  tryChain(chain).then(function(){
+    S.hidden=S.hidden.filter(function(x){return x!==a.lid});S.order=S.order.filter(function(x){return x!==a.lid});save();
+    APPS=APPS.filter(function(x){return x.id!==a.id});if(focus>=VIS.length-1)focus=Math.max(0,VIS.length-2);render();
+    toast('„'+a.title+'“ wurde deinstalliert');setTimeout(loadApps,4000);
+  }).catch(function(e){toast('Deinstallieren fehlgeschlagen: '+(e.errorText||e.errorCode||'unbekannt'))});
+}
+function drawCtx(){
+  var c=$('ctx');c.innerHTML='<div class="ct">'+esc(ctxApp.title)+'</div>'+CTX.map(function(it,i){
+    return'<div class="ci'+(i===cFocus?' f':'')+(it.dis?' dis':'')+(/^u/.test(it.k)?' warn':'')+'" data-c="'+i+'">'+CICO[it.k==='list'?'show':(it.k==='uyes'?'uninst':it.k)]+esc(it.l)+'</div>'}).join('');
+  c.classList.add('open');
+}
+function closeCtx(){$('ctx').classList.remove('open');mode='apps';markFocus()}
+function ctxMove(d){var n=CTX.length,i=cFocus;do{i=(i+d+n)%n}while(CTX[i].dis&&i!==cFocus);cFocus=i;drawCtx()}
+function ctxDo(i){
+  var it=CTX[i];if(!it||it.dis)return;
+  if(it.k==='uninst'){askUninstall(ctxApp);return}
+  closeCtx();
+  if(it.k==='uyes'){uninstall(ctxApp);return}
+  if(it.k==='open')launch(ctxApp);
+  else if(it.k==='move')startMove();
+  else if(it.k==='hide'){S.hidden.push(ctxApp.lid);save();render();toast('„'+ctxApp.title+'“ ausgeblendet – über die rote Taste wieder einblenden')}
+  else if(it.k==='list')openHidden();
+}
+/* ---------- Liste der ausgeblendeten Apps ---------- */
+var HID=[],hFocus=0;
+function openHidden(){mode='hid';hFocus=0;$('hidOv').classList.add('open');drawHidden()}
+function drawHidden(){
+  HID=hiddenApps();
+  if(!HID.length){$('hidIn').innerHTML='<div class="hidEmpty" style="grid-column:1/-1">Keine ausgeblendeten Apps</div>';return}
+  if(hFocus>=HID.length)hFocus=HID.length-1;
+  $('hidIn').innerHTML=HID.map(function(a,i){var bg=(COLC[a.lid])||a.bgColor||'#334155';
+    return'<div class="pk'+(i===hFocus?' f':'')+'" data-h="'+i+'"><div class="pt" style="background:'+esc(bg)+'">'+iconHtml(a)+'</div><div class="n">'+esc(a.title)+'</div></div>'}).join('');
+  gridScroll('hidGrid','hidIn',hFocus);
+}
+function unhide(i){var a=HID[i];if(!a)return;S.hidden=S.hidden.filter(function(x){return x!==a.lid});save();render();drawHidden();toast('„'+a.title+'“ wieder eingeblendet')}
+function closeHidden(){$('hidOv').classList.remove('open');mode='apps';markFocus()}
+function hideFocused(){var a=VIS[focus];if(!a)return;S.hidden.push(a.lid);save();moving=false;render();hint('');toast('„'+a.title+'“ ausgeblendet')}
+function activateBar(){
+  var n=INPUTS.length;
+  if(barFocus<n)launch(INPUTS[barFocus]);
+  else if(barFocus===n)openKeys();
+  else if(barFocus===n+1)openTvSettings();
+  else openPanel();
+}
+function openTvSettings(){launch({id:'com.palm.app.settings',title:'TV-Einstellungen',params:{}})}
+
+/* ---------- Hinweis / Toast ---------- */
+var tt;function toast(m){var t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(function(){t.classList.remove('on')},3600)}
+function hint(m){var h=$('hint');h.firstChild.textContent=m;h.classList.toggle('on',!!m)}
+
+/* ---------- Uhr ---------- */
+var WD=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+var MO=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+function p2(n){return(n<10?'0':'')+n}
+function analogSvg(d,size,style){
+  var c=getComputedStyle(document.documentElement).getPropertyValue('--cc').trim()||'#fff',
+      fc=getComputedStyle(document.documentElement).getPropertyValue('--fc').trim()||'#fff';
+  var h=d.getHours()%12,m=d.getMinutes(),sec=d.getSeconds();
+  var ha=(h+m/60)*30,ma=(m+sec/60)*6,sa=sec*6,o='';
+  var face={'a-classic':'rgba(0,0,0,.35)','a-minimal':'none','a-roman':'rgba(0,0,0,.4)','a-modern':'rgba(245,245,245,.95)','a-sport':'rgba(10,12,16,.75)'}[style];
+  var ink=style==='a-modern'?'#111':c;
+  o+='<circle cx="100" cy="100" r="96" fill="'+face+'" stroke="'+ink+'" stroke-opacity="'+(style==='a-minimal'?.6:.35)+'" stroke-width="'+(style==='a-sport'?5:2)+'"/>';
+  for(var i=0;i<60;i++){var big=i%5===0,q=i%15===0;
+    if(style==='a-minimal'){if(q)o+='<circle cx="100" cy="12" r="4" fill="'+ink+'" transform="rotate('+i*6+' 100 100)"/>';continue}
+    if(style==='a-roman'&&big)continue;
+    if(!big&&style==='a-modern')continue;
+    o+='<line x1="100" y1="'+(style==='a-sport'&&big?10:8)+'" x2="100" y2="'+(big?(q?28:22):14)+'" stroke="'+(style==='a-sport'&&q?fc:ink)+'" stroke-width="'+(big?(q?5:3.2):1.2)+'" stroke-linecap="round" transform="rotate('+i*6+' 100 100)"/>'}
+  if(style==='a-roman'){var R=['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'];
+    for(var j=0;j<12;j++){var an=(j*30-90)*Math.PI/180;o+='<text x="'+(100+76*Math.cos(an))+'" y="'+(100+76*Math.sin(an)+6)+'" text-anchor="middle" font-family="Georgia,serif" font-size="'+(j%3===0?19:14)+'" fill="'+ink+'">'+R[j]+'</text>'}}
+  if(style==='a-modern'||style==='a-sport'){[12,3,6,9].forEach(function(n,k){var an=(k*90-90)*Math.PI/180;
+    o+='<text x="'+(100+(style==='a-sport'?62:70)*Math.cos(an))+'" y="'+(100+(style==='a-sport'?62:70)*Math.sin(an)+8)+'" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="22" fill="'+ink+'">'+n+'</text>'})}
+  var hw=style==='a-minimal'?4:(style==='a-sport'?8:6),mw=style==='a-minimal'?2.5:(style==='a-sport'?5:4);
+  o+='<line x1="100" y1="112" x2="100" y2="52" stroke="'+ink+'" stroke-width="'+hw+'" stroke-linecap="round" transform="rotate('+ha+' 100 100)"/>';
+  o+='<line x1="100" y1="116" x2="100" y2="24" stroke="'+ink+'" stroke-width="'+mw+'" stroke-linecap="round" transform="rotate('+ma+' 100 100)"/>';
+  if(S.clockSec||style==='a-sport')o+='<line x1="100" y1="122" x2="100" y2="18" stroke="'+(style==='a-modern'?'#e11d48':fc)+'" stroke-width="1.6" stroke-linecap="round" transform="rotate('+sa+' 100 100)"/>';
+  o+='<circle cx="100" cy="100" r="'+(style==='a-minimal'?3.5:5.5)+'" fill="'+(style==='a-modern'?'#e11d48':(style==='a-sport'?fc:ink))+'"/>';
+  return'<svg class="ana" width="'+size+'" height="'+size+'" viewBox="0 0 200 200">'+o+'</svg>';
+}
+var ZW=['zwölf','eins','zwei','drei','vier','fünf','sechs','sieben','acht','neun','zehn','elf'];
+function wordTime(d){
+  var h=d.getHours()%12,m=d.getMinutes(),m5=Math.round(m/5)*5,nx;
+  if(m5===60){m5=0;h=(h+1)%12}nx=ZW[(h+1)%12];var hn=ZW[h];
+  var t={0:(h===1?'ein':hn)+' Uhr',5:'fünf nach '+hn,10:'zehn nach '+hn,15:'Viertel nach '+hn,20:'zwanzig nach '+hn,
+    25:'fünf vor halb '+nx,30:'halb '+nx,35:'fünf nach halb '+nx,40:'zwanzig vor '+nx,45:'Viertel vor '+nx,50:'zehn vor '+nx,55:'fünf vor '+nx}[m5];
+  var raw=Math.round(d.getMinutes()/5)*5,diff=d.getMinutes()-raw;
+  var pre=diff===0?'Es ist':(diff<0?'Es ist gleich':'Es ist kurz nach');
+  return pre+'<b>'+t.charAt(0).toUpperCase()+t.slice(1)+'</b>';
+}
+function cssVar(n,f){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()||f}
+function ringClock(d,size,txt){
+  var fc=cssVar('--fc','#fff'),cc=cssVar('--cc','#fff'),C=2*Math.PI*88,sec=d.getSeconds()+d.getMilliseconds()/1000;
+  var mins=d.getMinutes();
+  return'<svg class="ck-ring" width="'+size+'" height="'+size+'" viewBox="0 0 200 200">'+
+    '<circle cx="100" cy="100" r="88" fill="rgba(0,0,0,.25)" stroke="rgba(255,255,255,.15)" stroke-width="8"/>'+
+    '<circle cx="100" cy="100" r="88" fill="none" stroke="'+fc+'" stroke-width="8" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+(C*(1-sec/60)).toFixed(1)+'" transform="rotate(-90 100 100)"/>'+
+    '<circle cx="100" cy="100" r="74" fill="none" stroke="'+cc+'" stroke-opacity=".35" stroke-width="3" stroke-dasharray="'+(2*Math.PI*74).toFixed(1)+'" stroke-dashoffset="'+(2*Math.PI*74*(1-mins/60)).toFixed(1)+'" transform="rotate(-90 100 100)"/>'+
+    '<text x="100" y="114" text-anchor="middle" font-size="44" font-weight="300" fill="'+cc+'" font-family="inherit">'+txt+'</text></svg>';
+}
+function extraAnalog(d,size,st){
+  var fc=cssVar('--fc','#fff'),cc=cssVar('--cc','#fff'),h=d.getHours()%12,m=d.getMinutes(),sec=d.getSeconds();
+  var ha=(h+m/60)*30,ma=(m+sec/60)*6,sa=sec*6,o='',i,defs='';
+  var hand=function(a,len,w,col,tail,extra){return'<line x1="100" y1="'+(100+(tail||14))+'" x2="100" y2="'+(100-len)+'" stroke="'+col+'" stroke-width="'+w+'" stroke-linecap="'+(extra||'round')+'" transform="rotate('+a+' 100 100)"/>'};
+  if(st==='a-station'){ // Bahnhofsuhr
+    o+='<circle cx="100" cy="100" r="96" fill="#fafafa" stroke="#222" stroke-width="4"/>';
+    for(i=0;i<60;i++)o+=i%5===0?'<rect x="96.5" y="10" width="7" height="24" fill="#111" transform="rotate('+i*6+' 100 100)"/>':'<rect x="99" y="10" width="2" height="7" fill="#111" transform="rotate('+i*6+' 100 100)"/>';
+    o+='<rect x="95" y="44" width="10" height="72" fill="#111" transform="rotate('+ha+' 100 100)"/>';
+    o+='<rect x="96.5" y="16" width="7" height="100" fill="#111" transform="rotate('+ma+' 100 100)"/>';
+    o+='<g transform="rotate('+sa+' 100 100)"><rect x="99" y="34" width="2" height="96" fill="#d40000"/><circle cx="100" cy="34" r="9" fill="#d40000"/></g>';
+  }else if(st==='a-gold'){
+    var G='#d4af37';o+='<circle cx="100" cy="100" r="95" fill="#0b0b0d" stroke="'+G+'" stroke-width="6"/><circle cx="100" cy="100" r="86" fill="none" stroke="'+G+'" stroke-opacity=".35" stroke-width="1"/>';
+    for(i=0;i<12;i++)o+='<rect x="'+(i%3===0?96:98)+'" y="16" width="'+(i%3===0?8:4)+'" height="'+(i%3===0?20:13)+'" rx="1" fill="'+G+'" transform="rotate('+i*30+' 100 100)"/>';
+    o+=hand(ha,48,7,G)+hand(ma,74,4.5,G);if(S.clockSec)o+=hand(sa,80,1.5,'#f5e6a8',20);o+='<circle cx="100" cy="100" r="6" fill="'+G+'"/>';
+  }else if(st==='a-neon'){
+    defs='<defs><filter id="gl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
+    o+='<g filter="url(#gl)"><circle cx="100" cy="100" r="92" fill="none" stroke="'+fc+'" stroke-width="3"/>';
+    for(i=0;i<12;i++)o+='<line x1="100" y1="16" x2="100" y2="'+(i%3===0?30:24)+'" stroke="'+fc+'" stroke-width="3" stroke-linecap="round" transform="rotate('+i*30+' 100 100)"/>';
+    o+=hand(ha,46,5,cc)+hand(ma,72,3.5,cc);if(S.clockSec)o+=hand(sa,78,1.5,fc,18);o+='<circle cx="100" cy="100" r="4" fill="'+fc+'"/></g>';
+  }else{ // a-dots
+    o+='<circle cx="100" cy="100" r="96" fill="rgba(0,0,0,.35)"/>';
+    for(i=0;i<60;i++){var an=(i*6-90)*Math.PI/180,big=i%5===0,on=i<=sec&&S.clockSec;
+      o+='<circle cx="'+(100+84*Math.cos(an)).toFixed(1)+'" cy="'+(100+84*Math.sin(an)).toFixed(1)+'" r="'+(big?4:1.8)+'" fill="'+(on?fc:cc)+'" fill-opacity="'+(on||big?1:.45)+'"/>'}
+    o+=hand(ha,44,7,cc)+hand(ma,68,4,cc)+'<circle cx="100" cy="100" r="7" fill="'+fc+'"/>';
+  }
+  return'<svg class="ana" width="'+size+'" height="'+size+'" viewBox="0 0 200 200">'+defs+o+'</svg>';
+}
+function clockHtml(d,px){
+  var st=S.clockStyle||'classic';
+  if(/^a-(station|gold|neon|dots)$/.test(st))return extraAnalog(d,Math.round(px*1.7),st);
+  if(st.charAt(0)==='a')return analogSvg(d,Math.round(px*1.7),st);
+  var h=d.getHours(),suf='';if(!S.clock24){suf=h<12?' AM':' PM';h=h%12||12}
+  var hh=S.clock24?p2(h):String(h),mm=p2(d.getMinutes()),ss=S.clockSec?'<small>'+p2(d.getSeconds())+'</small>':'',am=suf?'<small>'+suf+'</small>':'';
+  if(st==='flip')return'<span class="ck-flip"><span class="fc">'+hh+'</span><span class="cl">:</span><span class="fc">'+mm+'</span>'+(S.clockSec?'<span class="fc" style="font-size:.45em">'+p2(d.getSeconds())+'</span>':'')+am+'</span>';
+  if(st==='stack')return'<span class="ck-stack"><span class="h">'+hh+'</span><span class="m">'+mm+'</span></span>'+ss+am;
+  if(st==='split')return'<span class="ck-split"><span class="h">'+hh+'</span><span class="m">'+mm+'</span></span>'+ss+am;
+  if(st==='lcd')return'<span class="ck-lcd"><span class="ghost">88:88</span>'+hh+':'+mm+'</span>'+ss+am;
+  if(st==='terminal')return'<span class="ck-terminal">&gt; '+hh+':'+mm+(S.clockSec?':'+p2(d.getSeconds()):'')+'<span class="cur">_</span></span>';
+  if(st==='words')return'<span class="ck-words">'+wordTime(d)+'</span>';
+  if(st==='ring')return ringClock(d,Math.round(px*1.8),hh+':'+mm);
+  return'<span class="ck-'+st+'">'+hh+':'+mm+'</span>'+ss+am;
+}
+var lastClk='',lastDate='';
+function tick(force){
+  var d=new Date();
+  // nur neu zeichnen, wenn sich die Anzeige wirklich ändert (spart Rechenzeit auf dem Fernseher)
+  var sec=S.clockSec||/^(ring|a-sport)$/.test(S.clockStyle);
+  var key=S.clockStyle+S.clockPos+S.clockSize+S.clock24+S.clockColor+d.getHours()+':'+d.getMinutes()+(sec?':'+d.getSeconds():'');
+  if(force||key!==lastClk||saverOn()){lastClk=key;$('time').innerHTML=clockHtml(d,(S.clockPos==='cc'||S.clockPos==='tlb')?S.clockSize*1.6:S.clockSize)}
+  var ds=WD[d.getDay()]+', '+d.getDate()+'. '+MO[d.getMonth()]+' '+d.getFullYear();if(ds!==lastDate){lastDate=ds;$('date').textContent=ds}
+  if(saverOn()){$('sTime').innerHTML=clockHtml(d,220);
+    $('sDate').textContent=$('date').textContent;var wt=$('weather').querySelector('.wtemp'),wd=$('weather').querySelector('.wdesc');
+    $('sWeather').textContent=(wt&&S.weatherOn)?wt.textContent+' · '+(wd?wd.textContent.split(' · ')[0]:''):''}
+}
+
+/* ---------- Wetter (Open-Meteo, ohne API-Schlüssel) ---------- */
+function wInfo(c){
+  if(c===0)return['sun','Klar'];if(c===1)return['sun','Überwiegend klar'];if(c===2)return['part','Teilweise bewölkt'];
+  if(c===3)return['cloud','Bedeckt'];if(c===45||c===48)return['fog','Nebel'];if(c>=51&&c<=57)return['rain','Nieselregen'];
+  if(c>=61&&c<=67)return['rain','Regen'];if(c>=71&&c<=77)return['snow','Schnee'];if(c>=80&&c<=82)return['rain','Regenschauer'];
+  if(c===85||c===86)return['snow','Schneeschauer'];if(c>=95)return['storm','Gewitter'];return['cloud',''];
+}
+function wIcon(t,day){
+  var sun='<circle cx="32" cy="32" r="12" fill="#fbbf24"/><g stroke="#fbbf24" stroke-width="4" stroke-linecap="round"><path d="M32 6v7M32 51v7M6 32h7M51 32h7M13.6 13.6l5 5M45.4 45.4l5 5M13.6 50.4l5-5M45.4 18.6l5-5"/></g>';
+  var moon='<path d="M40 12a20 20 0 1 0 12 30A16 16 0 0 1 40 12z" fill="#e2e8f0"/>';
+  var cl=function(x,y,s,f){return'<path transform="translate('+x+' '+y+') scale('+s+')" d="M18 44h30a11 11 0 0 0 0-22 15 15 0 0 0-28-3 12 12 0 0 0-2 25z" fill="'+f+'"/>'};
+  var drops='<g stroke="#60a5fa" stroke-width="4" stroke-linecap="round"><path d="M22 50l-3 8M33 50l-3 8M44 50l-3 8"/></g>';
+  var flakes='<g fill="#fff"><circle cx="21" cy="54" r="3"/><circle cx="33" cy="58" r="3"/><circle cx="45" cy="54" r="3"/></g>';
+  var c;
+  switch(t){
+    case'sun':c=day?sun:moon;break;
+    case'part':c='<g transform="translate(-8 -8) scale(.8)">'+(day?sun:moon)+'</g>'+cl(4,8,.95,'#f1f5f9');break;
+    case'cloud':c=cl(-2,0,1.05,'#e2e8f0');break;
+    case'fog':c=cl(-2,-6,1,'#cbd5e1')+'<g stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"><path d="M12 50h40M18 58h30"/></g>';break;
+    case'rain':c=cl(-2,-6,1,'#cbd5e1')+drops;break;
+    case'snow':c=cl(-2,-6,1,'#e2e8f0')+flakes;break;
+    case'storm':c=cl(-2,-6,1,'#94a3b8')+'<path d="M34 42l-8 12h7l-4 10 12-15h-7l4-7z" fill="#facc15"/>';break;
+  }
+  return'<svg viewBox="0 0 64 64">'+c+'</svg>';
+}
+var geo=null;
+function getJSON(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})}
+function loadWeather(force){
+  if(!S.weatherOn)return;
+  try{var c=JSON.parse(localStorage.getItem('tvl.weather')||'null');
+    if(!force&&c&&c.city===S.city&&c.unit===S.tempUnit&&Date.now()-c.t<25*60000){drawWeather(c);return}}catch(e){}
+  var gp=(geo&&geo.q===S.city)?Promise.resolve(geo):
+    getJSON('https://geocoding-api.open-meteo.com/v1/search?count=1&language=de&name='+encodeURIComponent(S.city)).then(function(g){
+      if(!g.results||!g.results.length)throw new Error('Ort nicht gefunden');
+      var r=g.results[0];geo={q:S.city,lat:r.latitude,lon:r.longitude,name:r.name};return geo});
+  gp.then(function(g){
+    return getJSON('https://api.open-meteo.com/v1/forecast?latitude='+g.lat+'&longitude='+g.lon+
+      '&current=temperature_2m,weather_code,is_day,apparent_temperature&daily=weather_code,temperature_2m_max,temperature_2m_min'+
+      '&timezone=auto&forecast_days=4'+(S.tempUnit==='f'?'&temperature_unit=fahrenheit':'')).then(function(w){
+        var o={t:Date.now(),city:S.city,unit:S.tempUnit,name:g.name,w:w};
+        try{localStorage.setItem('tvl.weather',JSON.stringify(o))}catch(e){}drawWeather(o)})
+  }).catch(function(e){$('weather').innerHTML='<div class="wcity">Wetter nicht verfügbar'+(e.message==='Ort nicht gefunden'?' – Ort nicht gefunden':'')+'</div>'});
+}
+function drawWeather(o){
+  var w=o.w,c=w.current,info=wInfo(c.weather_code),u='°';
+  var h='<div class="wnow">'+wIcon(info[0],c.is_day)+'<div class="wtemp">'+Math.round(c.temperature_2m)+u+'</div></div>'+
+    '<div class="wdesc">'+info[1]+' · gefühlt '+Math.round(c.apparent_temperature)+u+'</div><div class="wcity">'+esc(o.name)+'</div><div class="wdays">';
+  for(var i=1;i<4;i++){var d=new Date(w.daily.time[i]+'T12:00:00');
+    h+='<div class="wday"><b>'+WD[d.getDay()].slice(0,2)+'</b>'+wIcon(wInfo(w.daily.weather_code[i])[0],1)+
+      Math.round(w.daily.temperature_2m_max[i])+u+' <span style="opacity:.6">'+Math.round(w.daily.temperature_2m_min[i])+u+'</span></div>'}
+  $('weather').innerHTML=h+'</div>';
+}
+
+/* ---------- Hintergrund ---------- */
+function loadBing(){
+  getJSON('https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=de-DE').then(function(j){
+    var add=(j.images||[]).map(function(im,i){return{id:'bing'+i,cat:'bing',name:'Bing '+(i===0?'heute':'vor '+i+' T.'),
+      full:'https://www.bing.com'+im.urlbase+'_UHD.jpg',thumb:'https://www.bing.com'+im.urlbase+'_480x270.jpg'}});
+    GALLERY=GALLERY.filter(function(g){return g.cat!=='bing'}).concat(add);
+    if(S.bg.indexOf('bing')===0){curUrl='';setBg()}
+  }).catch(function(){});
+}
+var bgFront='bgA',curUrl='';
+function bgUrl(){if(S.bgCustom)return S.bgCustom;var g=GALLERY.filter(function(x){return x.id===S.bg})[0]||GALLERY[0];
+  // Beim Zoom eine leichtere Auflösung laden (die Oberfläche läuft ohnehin in 1920x1080)
+  return S.kenBurns?g.full.replace('width=3840','width=2560').replace('_UHD.jpg','_1920x1080.jpg'):g.full}
+var bgObjUrl='';
+function showBg(src){
+  var img=new Image();img.onload=function(){
+    var back=bgFront==='bgA'?'bgB':'bgA';$(back).style.backgroundImage='url("'+src+'")';
+    $(back).classList.add('on');$(bgFront).classList.remove('on');bgFront=back};
+  img.onerror=function(){if(src.indexOf('blob:')!==0)toast('Hintergrund konnte nicht geladen werden')};img.src=src;
+}
+function setBg(){
+  var u=bgUrl();if(u===curUrl)return;curUrl=u;
+  // mitgelieferte Bilder liegen in der App und laden sofort
+  if(!/^(https?:|blob:|data:)/.test(u)){showBg(u);return}
+  idbMisc('bg').then(function(c){
+    if(u!==curUrl)return;
+    if(c&&c.url===u&&c.blob){if(bgObjUrl)URL.revokeObjectURL(bgObjUrl);bgObjUrl=URL.createObjectURL(c.blob);showBg(bgObjUrl);return}
+    // erstes Mal: laden, anzeigen und für den nächsten Start speichern
+    fetch(u).then(function(r){if(!r.ok)throw 0;return r.blob()}).then(function(b){
+      if(u!==curUrl)return;if(bgObjUrl)URL.revokeObjectURL(bgObjUrl);bgObjUrl=URL.createObjectURL(b);showBg(bgObjUrl);idbMisc('bg',{url:u,blob:b});
+    }).catch(function(){showBg(u)});
+  });
+}
+var lastRot=Date.now();
+function rotateCheck(){if(!S.bgRotate||S.bgCustom)return;if(Date.now()-lastRot<S.bgRotate*60000)return;lastRot=Date.now();
+  var i=0;GALLERY.forEach(function(g,k){if(g.id===S.bg)i=k});S.bg=GALLERY[(i+1)%GALLERY.length].id;save();setBg()}
+function pickBgId(id){S.bg=id;S.bgCustom='';save();setBg()}
+
+var gFocus=0,COLS=5;
+function openBgSel(){mode='bg';$('bgsel').classList.add('open');GALLERY.forEach(function(g,k){if(g.id===S.bg)gFocus=k});drawGrid()}
+function drawGrid(){
+  $('bgIn').innerHTML=GALLERY.map(function(g,k){return'<div class="th'+(k===gFocus?' f':'')+(g.id===S.bg&&!S.bgCustom?' sel':'')+
+    '" data-k="'+k+'" style="background-image:url(\''+g.thumb+'\')"><span>'+esc(g.name)+'</span></div>'}).join('');
+  gridScroll('bgGrid','bgIn',gFocus);
+}
+function gridScroll(gid,iid,k){var el=$(iid).children[k],gh=$(gid).clientHeight;if(!el)return;
+  var y=Math.max(0,el.offsetTop+el.offsetHeight+30-gh);$(iid).style.transform='translateY('+(-y)+'px)'}
+function closeBgSel(){$('bgsel').classList.remove('open');mode='panel';buildRows()}
+
+/* ---------- Einstellungs-Panel ---------- */
+var rowEls=[],rFocus=0,bIdx={kosmos:0,natur:0,technik:0,abstrakt:0};
+function valHtml(it){
+  var v=S[it.k];
+  if(it.t==='range')return'<span class="arr" data-d="-1">◀</span>'+v+it.u+'<span class="arr" data-d="1">▶</span>';
+  if(it.t==='select'){var o=it.o.filter(function(x){return x[0]==v})[0];return'<span class="arr" data-d="-1">◀</span>'+(o?o[1]:v)+'<span class="arr" data-d="1">▶</span>'}
+  if(it.t==='toggle')return'<div class="sw'+(v?' on':'')+'"></div>';
+  if(it.t==='color')return'<span class="arr" data-d="-1">◀</span><div class="dot" style="background:'+COLORS[v][0]+'"></div>'+COLORS[v][1]+'<span class="arr" data-d="1">▶</span>';
+  if(it.t==='text')return'<input type="text" value="'+esc(v)+'" placeholder="'+(it.k==='bgCustom'?'https://…':'')+'">';
+  return'';
+}
+function bgRowHtml(it){
+  return'<div class="cap">'+it.l+'</div><div class="ths">'+CAT[it.cat].map(function(g,k){
+    return'<div class="bth'+(k===bIdx[it.cat]?' f':'')+(g.id===S.bg&&!S.bgCustom?' on':'')+'" data-k="'+k+'" title="'+esc(g.name)+'" style="background-image:url(\''+g.thumb+'\')"></div>'}).join('')+'</div>';
+}
+function buildRows(){
+  var h='',n=0;
+  SCHEMA.forEach(function(it,i){
+    if(it.h){h+='<div class="sh">'+it.h+'</div>';return}
+    var cls='row'+(it.t==='btn'?' btn':'')+(it.t==='bgrow'?' bgr':'');
+    var inner;
+    if(it.t==='btn')inner=it.dyn?(homeOn?'✓ Launcher ist Startseite (erneut einrichten)':it.l):it.l;
+    else if(it.t==='bgrow')inner=bgRowHtml(it);
+    else inner='<span>'+it.l+'</span><div class="val">'+valHtml(it)+'</div>';
+    h+='<div class="'+cls+'" data-s="'+i+'" data-n="'+(n++)+'">'+inner+'</div>';
+  });
+  $('rowsIn').innerHTML=h;rowEls=[].slice.call($('rowsIn').querySelectorAll('.row'));
+  rowEls.forEach(function(r){var inp=r.querySelector('input');if(inp){
+    inp.addEventListener('change',function(){commitText(r,inp)});
+    inp.addEventListener('keydown',function(e){if(e.keyCode===13){e.stopPropagation();e.preventDefault();inp.blur();commitText(r,inp)}});
+  }});
+  if(rFocus>=rowEls.length)rFocus=rowEls.length-1;
+  markRows();
+}
+function commitText(r,inp){var it=SCHEMA[+r.getAttribute('data-s')];if(S[it.k]===inp.value.trim())return;S[it.k]=inp.value.trim();save();
+  if(it.k==='city'){geo=null;loadWeather(true)}if(it.k==='bgCustom'){curUrl='';setBg()}}
+function markRows(){rowEls.forEach(function(r,i){r.classList.toggle('f',i===rFocus)});
+  listScroll('rows','rowsIn',rowEls[rFocus])}
+function listScroll(lid,iid,el){if(!el)return;var vh=$(lid).clientHeight,y=Math.max(0,el.offsetTop-vh/2+40);$(iid).style.transform='translateY('+(-y)+'px)'}
+function curItem(){return SCHEMA[+rowEls[rFocus].getAttribute('data-s')]}
+function refreshRow(it){var r=rowEls[rFocus];
+  if(it.t==='bgrow')r.innerHTML=bgRowHtml(it);else r.querySelector('.val').innerHTML=valHtml(it)}
+function change(d){
+  var it=curItem();
+  if(it.t==='bgrow'){var n=CAT[it.cat].length;bIdx[it.cat]=(bIdx[it.cat]+d+n)%n;refreshRow(it);return}
+  if(!it.k)return;var v=S[it.k];
+  if(it.t==='range')v=Math.max(it.min,Math.min(it.max,v+d*it.step));
+  else if(it.t==='select'){var i=0;it.o.forEach(function(x,k){if(x[0]==v)i=k});v=it.o[(i+d+it.o.length)%it.o.length][0]}
+  else if(it.t==='color')v=(v+d+COLORS.length)%COLORS.length;
+  else if(it.t==='toggle')v=!v;else return;
+  S[it.k]=v;save();refreshRow(it);
+  if(it.k==='preset'){applyPreset(v);toast(v==='custom'?'Eigene Einstellungen':'Design-Vorlage angewendet');return}
+  applyStyle();
+  if(/^inHdmi|^sortMode$|^showConn$|^tileStyle$|^inputNames$|^hideUnplugged$|^iconMode$/.test(it.k))render();
+  if(it.k==='weatherOn'||it.k==='tempUnit')loadWeather(true);
+  if(it.k==='bgRotate')lastRot=Date.now();
+  if(it.k==='kenBurns'){curUrl='';setBg()}
+  tick(true);
+}
+function okRow(){
+  var it=curItem();
+  if(it.t==='toggle')return change(1);
+  if(it.t==='bgrow'){pickBgId(CAT[it.cat][bIdx[it.cat]].id);buildRows();return}
+  if(it.t==='text'){rowEls[rFocus].querySelector('input').focus();return}
+  if(it.t==='btn'){
+    if(it.a==='bgpick')openBgSel();
+    else if(it.a==='keys')openKeys();
+    else if(it.a==='tvset')openTvSettings();
+    else if(it.a==='icons'){toast('App-Icons werden aktualisiert …');syncIcons(true);
+      setTimeout(function(){var a=APPS[0];toast('Icons: '+iconDiag+(a?' · Beispiel „'+a.title+'“: '+(resolveSrc(a)||'kein Pfad'):''))},6000)}
+    else if(it.a==='inputs'){inputSig='';loadInputs();setTimeout(function(){toast(ALL_INPUTS.map(function(m){return m.title+': '+(m.label||m.devName||'–')+(m.connected===false?' (nicht verbunden)':'')}).join(' · '))},1500)}
+    else if(it.a==='homeOn')installHome();
+    else if(it.a==='homeOff')uninstallHome();
+    else if(it.a==='orig')openOriginalHome();
+    else if(it.a==='sort'){closePanel();startMove()}
+    else if(it.a==='hidden'){closePanel();openHidden()}
+    else if(it.a==='unhide'){S.hidden=[];save();render();toast('Alle Apps wieder sichtbar')}
+    else if(it.a==='reload'){loadApps();toast('App-Liste wird neu geladen')}
+    else if(it.a==='reset'){var keep={order:S.order,hidden:S.hidden,keymap:S.keymap,keyManaged:S.keyManaged,keyLearned:S.keyLearned,usage:S.usage};
+      localStorage.removeItem('tvl.settings');load();for(var k in keep)S[k]=keep[k];save();
+      applyStyle();render();buildRows();curUrl='';setBg();loadWeather(true);toast('Einstellungen zurückgesetzt')}
+  }
+}
+function openPanel(){mode='panel';checkHome();buildRows();$('panel').classList.add('open');markFocus()}
+function closePanel(){mode='apps';$('panel').classList.remove('open');if(document.activeElement)document.activeElement.blur();markFocus()}
+
+/* ---------- Startseite ersetzen ---------- */
+var INIT='/var/lib/webosbrew/init.d/tvlauncher',homeOn=false;
+var WATCHER="#!/bin/sh\n# TVL_VER=2\n# TV Launcher - ersetzt die LG-Startseite (Homebrew Channel init.d)\n# Entfernen: rm /var/lib/webosbrew/init.d/tvlauncher  (oder im Launcher: \"Original-LG-Startseite wiederherstellen\")\nLAUNCHER=org.tvlauncher.app\nHOME_IDS=\"com.webos.app.home com.webos.app.homeconnect com.webos.app.launcher\"\nPIDF=/tmp/tvlauncher-watch.pid\n[ -f \"$PIDF\" ] && kill \"$(cat \"$PIDF\")\" 2>/dev/null\n\nwatch_home() {\n  sleep 2\n  while true; do\n    FG=$(luna-send -n 1 luna://com.webos.applicationManager/getForegroundAppInfo '{}' 2>/dev/null | sed -n 's/.*\"appId\": *\"\\([^\"]*\\)\".*/\\1/p')\n    case \" $HOME_IDS \" in\n      *\" $FG \"*)\n        if [ -n \"$FG\" ] && [ ! -f /tmp/tvl_bypass ]; then\n          luna-send -n 1 luna://com.webos.applicationManager/launch \"{\\\"id\\\":\\\"$LAUNCHER\\\"}\" >/dev/null 2>&1\n          sleep 2\n        fi ;;\n      *)\n        if [ -n \"$FG\" ] && [ \"$FG\" != \"$LAUNCHER\" ] && [ -f /tmp/tvl_bypass ]; then rm -f /tmp/tvl_bypass; fi ;;\n    esac\n    sleep 1\n  done\n}\n\nwatch_home <\/dev/null >/dev/null 2>&1 &\necho $! > \"$PIDF\"\nexit 0";
+function openOriginalHome(){
+  if(!IS_TV){toast('Vorschau: würde die LG-Startseite öffnen');return}
+  rootExec('touch /tmp/tvl_bypass').catch(function(){}).then(function(){launch({id:'com.webos.app.home',title:'LG-Startseite'})});
+}
+function installHome(silent){
+  if(!IS_TV){toast('Vorschau: nur auf dem Fernseher möglich');return}
+  var cmd="mkdir -p /var/lib/webosbrew/init.d && cat > "+INIT+" <<'TVLEOF'\n"+WATCHER+"\nTVLEOF\nchmod 755 "+INIT+" && "+INIT;
+  rootExec(cmd).then(function(){
+    homeOn=true;
+    if(hook.ok){S.keymap['773']={id:APP_ID,title:'TV Launcher'};save();writeKeybinds()}
+    if(!silent)toast('Launcher ist jetzt die Startseite'+(hook.ok?' – Home-Taste öffnet ihn direkt':''));buildRowsIfOpen();
+  }).catch(function(e){toast('Einrichten fehlgeschlagen: '+(e.errorText||'Homebrew Channel / Root nötig'))});
+}
+function uninstallHome(){
+  if(!IS_TV){toast('Vorschau: nur auf dem Fernseher möglich');return}
+  if(S.keymap['773']&&S.keymap['773'].id===APP_ID){delete S.keymap['773'];save();writeKeybinds()}
+  rootExec('[ -f /tmp/tvlauncher-watch.pid ] && kill $(cat /tmp/tvlauncher-watch.pid); rm -f '+INIT+' /tmp/tvlauncher-watch.pid /tmp/tvl_bypass; true')
+    .then(function(){homeOn=false;toast('LG-Startseite wiederhergestellt');buildRowsIfOpen()}).catch(function(e){toast('Fehler: '+(e.errorText||''))});
+}
+function checkHome(){
+  if(!IS_TV)return;
+  rootExec('[ -f '+INIT+' ] && echo ja || echo nein').then(function(r){homeOn=(r.stdoutString||'').indexOf('ja')>=0;buildRowsIfOpen()}).catch(function(){});
+}
+function buildRowsIfOpen(){if(mode==='panel')buildRows()}
+
+/* ---------- Tastenbelegung (LG Input Hook) ---------- */
+var KB_DIR='/home/root/.config/lginputhook',KB=KB_DIR+'/keybinds.json';
+var hook={ok:false,checked:false};
+var KEYS=[{c:773,n:'Home-Taste'},{c:398,n:'Rote Taste'},{c:399,n:'Grüne Taste'},{c:400,n:'Gelbe Taste'},{c:401,n:'Blaue Taste'},
+  {c:2,n:'Ziffer 1'},{c:3,n:'Ziffer 2'},{c:4,n:'Ziffer 3'},{c:5,n:'Ziffer 4'},{c:6,n:'Ziffer 5'},{c:7,n:'Ziffer 6'},
+  {c:8,n:'Ziffer 7'},{c:9,n:'Ziffer 8'},{c:10,n:'Ziffer 9'},{c:11,n:'Ziffer 0'}];
+// Browser-Tastencode -> uinput-Code (Fallback, wenn Input Hook fehlt: Belegung wirkt dann nur im Launcher)
+var BROWSER2U={403:398,404:399,405:400,406:401,48:11,49:2,50:3,51:4,52:5,53:6,54:7,55:8,56:9,57:10};
+var kRows=[],kFocus=0;
+function checkHook(){
+  if(!IS_TV){hook={ok:false,checked:true};return Promise.resolve()}
+  return rootExec('ls -d /media/developer/apps/usr/palm/applications/org.webosbrew.inputhook /tmp/lginput-hook-*.log '+KB_DIR+' 2>/dev/null')
+    .then(function(r){var s=r.stdoutString||'';hook={ok:/inputhook|lginput-hook|lginputhook/.test(s),checked:true}})
+    .catch(function(){hook={ok:false,checked:true}});
+}
+function allKeys(){return KEYS.concat(S.keyLearned||[])}
+function openKeys(){
+  if(mode==='panel')$('panel').classList.remove('open');
+  mode='keys';$('keysOv').classList.add('open');kFocus=0;
+  $('keyStat').textContent='Prüfe LG Input Hook …';drawKeys();
+  checkHook().then(function(){
+    $('keyStat').textContent=hook.ok?'✓ LG Input Hook gefunden – Belegungen gelten am ganzen Fernseher.'
+      :(IS_TV?'⚠ LG Input Hook nicht gefunden: im Homebrew Channel installieren und einmal öffnen. Bis dahin wirken Belegungen nur im Launcher (Farb- und Zifferntasten).'
+        :'Vorschau – auf dem Fernseher werden die Tasten über LG Input Hook umgelegt.');
+  });
+}
+function drawKeys(){
+  var h='',n=0;
+  allKeys().forEach(function(k){
+    var m=S.keymap[String(k.c)];
+    h+='<div class="row" data-n="'+(n++)+'" data-c="'+k.c+'"><span>'+esc(k.n)+'</span><div class="val">'+(m?'→ '+esc(m.title):'<span style="opacity:.5">Original</span>')+'</div></div>';
+  });
+  h+='<div class="row btn" data-n="'+(n++)+'" data-a="learn">+ Andere Taste anlernen (z. B. Netflix- oder Prime-Taste)</div>';
+  h+='<div class="row btn" data-n="'+(n++)+'" data-a="clear">Alle Belegungen entfernen</div>';
+  $('keyIn').innerHTML=h;kRows=[].slice.call($('keyIn').querySelectorAll('.row'));
+  if(kFocus>=kRows.length)kFocus=kRows.length-1;markKeys();
+}
+function markKeys(){kRows.forEach(function(r,i){r.classList.toggle('f',i===kFocus)});listScroll('keyRows','keyIn',kRows[kFocus])}
+function closeKeys(){$('keysOv').classList.remove('open');mode='apps';markFocus()}
+function okKey(){
+  var r=kRows[kFocus],a=r.getAttribute('data-a');
+  if(a==='learn')return startLearn();
+  if(a==='clear'){S.keymap={};save();writeKeybinds();drawKeys();toast('Alle Belegungen entfernt');return}
+  var c=r.getAttribute('data-c'),k=allKeys().filter(function(x){return String(x.c)===c})[0];
+  openPick(c,k?k.n:'Taste '+c);
+}
+/* App-Auswahl per Klick */
+var pickKey=null,pFocus=0,PICK=[],PCOLS=6;
+function openPick(code,name){
+  pickKey=code;mode='pick';$('keysOv').classList.remove('open');$('pickOv').classList.add('open');$('pickTitle').textContent=name+' startet …';
+  PICK=[{id:'',title:'Original (nicht ändern)',bgColor:'#1f2937'},{id:APP_ID,title:'TV Launcher',bgColor:'#1e40af',icon:IS_TV?'icon.png':''}]
+    .concat(ALL_INPUTS.map(function(a){var n=inputName(a);return{id:a.id,lid:a.id,title:n===a.title?n:n+' ('+a.title+')',bgColor:'#1f2937',icon:''}})).concat(APPS.slice().sort(function(a,b){return a.title.localeCompare(b.title)}));
+  var cur=S.keymap[code];pFocus=0;PICK.forEach(function(p,i){if(cur&&p.id===cur.id)pFocus=i});
+  drawPick();
+}
+function drawPick(){
+  $('pickIn').innerHTML=PICK.map(function(a,i){
+    return'<div class="pk'+(i===pFocus?' f':'')+'" data-p="'+i+'"><div class="pt" style="background:'+esc(a.bgColor||'#334155')+'">'+
+      (a.id===''?'<div class="ltr">↺</div>':iconHtml(a))+'</div><div class="n">'+esc(a.title)+'</div></div>'}).join('');
+  gridScroll('pickGrid','pickIn',pFocus);
+}
+function choosePick(i){
+  var a=PICK[i];
+  if(!a.id)delete S.keymap[pickKey];else S.keymap[pickKey]={id:a.id,title:a.title};
+  save();writeKeybinds();
+  $('pickOv').classList.remove('open');$('keysOv').classList.add('open');mode='keys';drawKeys();
+  toast(a.id?'Taste startet jetzt „'+a.title+'“':'Taste wieder original');
+}
+function closePick(){$('pickOv').classList.remove('open');$('keysOv').classList.add('open');mode='keys';markKeys()}
+function writeKeybinds(){
+  if(!IS_TV||!hook.ok)return;
+  rootExec('cat '+KB+' 2>/dev/null').catch(function(){return{stdoutString:''}}).then(function(r){
+    var o={};try{o=JSON.parse((r.stdoutString||'').trim()||'{}')}catch(e){o={}}
+    (S.keyManaged||[]).forEach(function(c){delete o[c]});
+    var man=[];for(var c in S.keymap){o[c]={action:'launch',id:S.keymap[c].id};man.push(c)}
+    S.keyManaged=man;save();
+    return rootExec('mkdir -p '+KB_DIR+" && cat > "+KB+" <<'TVLKB'\n"+JSON.stringify(o,null,2)+"\nTVLKB");
+  }).catch(function(e){toast('Tastenbelegung konnte nicht gespeichert werden: '+(e.errorText||''))});
+}
+/* Taste anlernen: liest den Code aus dem Log von LG Input Hook */
+var learnTimer=null,learnStart=0,learnUntil=0;
+function startLearn(){
+  if(!IS_TV){toast('Vorschau: Anlernen nur auf dem Fernseher');return}
+  if(!hook.ok){toast('Zum Anlernen wird LG Input Hook benötigt');return}
+  mode='learn';$('learn').classList.add('open');$('learnSub').textContent='Zurück = abbrechen';
+  rootExec('cat /tmp/lginput-hook-*.log 2>/dev/null | wc -l').then(function(r){
+    learnStart=parseInt(r.stdoutString,10)||0;learnUntil=Date.now()+20000;pollLearn();
+  }).catch(function(){stopLearn();toast('Log von LG Input Hook nicht lesbar')});
+}
+function pollLearn(){
+  if(mode!=='learn')return;
+  if(Date.now()>learnUntil){stopLearn();toast('Keine Taste erkannt');return}
+  rootExec('cat /tmp/lginput-hook-*.log 2>/dev/null | tail -n +'+(learnStart+1)+" | grep -oE 'uinput_code[^0-9]*[0-9]+|^[0-9]+ => 1' | tail -n 1")
+    .then(function(r){
+      var m=(r.stdoutString||'').match(/(\d+)/);
+      if(m){var c=m[1];stopLearn();
+        if(!allKeys().some(function(k){return String(k.c)===c})){S.keyLearned.push({c:+c,n:'Taste '+c});save()}
+        drawKeys();openPick(c,'Taste '+c);}
+      else learnTimer=setTimeout(pollLearn,600);
+    }).catch(function(){learnTimer=setTimeout(pollLearn,900)});
+}
+function stopLearn(){clearTimeout(learnTimer);$('learn').classList.remove('open');if(mode==='learn')mode='keys'}
+function inAppKey(kc){ // Fallback ohne Input Hook
+  if(hook.ok)return false;var u=BROWSER2U[kc];if(!u)return false;var m=S.keymap[String(u)];
+  if(!m)return false;launch({id:m.id,title:m.title});return true;
+}
+
+/* ---------- Fernbedienung ---------- */
+var K={L:37,U:38,R:39,D:40,OK:13,BACK:461,ESC:27,BS:8,RED:403,GREEN:404,YELLOW:405,BLUE:406};
+var okTimer=null,okLong=false;
+var lastAct=Date.now();
+function saverOn(){return $('saver').classList.contains('on')}
+function showSaver(on){$('saver').classList.toggle('on',on);if(on)tick()}
+setInterval(function(){if(S.saverMin&&!saverOn()&&(mode==='apps'||mode==='bar')&&!moving&&Date.now()-lastAct>S.saverMin*60000)showSaver(true)},5000);
+document.addEventListener('mousemove',function(){lastAct=Date.now();if(saverOn())showSaver(false)});
+document.addEventListener('keydown',function(e){
+  lastAct=Date.now();
+  if(saverOn()){showSaver(false);e.preventDefault();return}
+  var k=e.keyCode,t=document.activeElement;
+  if(t&&t.tagName==='INPUT'){if(k===K.BACK||k===K.ESC){t.blur();e.preventDefault()}return}
+  var back=(k===K.BACK||k===K.ESC||k===K.BS);
+  if(mode==='learn'){if(back)stopLearn();e.preventDefault();return}
+  if(mode==='apps'){
+    if(moving){
+      if(k===K.L)moveBy(-1);else if(k===K.R)moveBy(1);
+      else if(k===K.OK||back||k===K.YELLOW)endMove();else if(k===K.RED)hideFocused();
+      e.preventDefault();return;
+    }
+    if(k===K.RED&&S.redMenu&&VIS[focus]){openCtx();e.preventDefault();return}
+    if(inAppKey(k)){e.preventDefault();return}
+    if(k===K.L){if(focus>0){focus--;markFocus()}}
+    else if(k===K.R){if(focus<VIS.length-1){focus++;markFocus()}}
+    else if(k===K.D){if(S.barShow){mode='bar';markFocus()}}
+    else if(k===K.OK){if(!e.repeat&&!okTimer){okLong=false;okTimer=setTimeout(function(){okLong=true;startMove()},700)}}
+    else if(k===K.YELLOW)startMove();
+    else if(k===K.GREEN)openPanel();
+    else if(!back)return;
+    e.preventDefault();
+  }else if(mode==='bar'){
+    if(inAppKey(k)){e.preventDefault();return}
+    var n=INPUTS.length+2;
+    if(k===K.L){if(barFocus>0){barFocus--;markFocus()}}
+    else if(k===K.R){if(barFocus<n){barFocus++;markFocus()}}
+    else if(k===K.U||back){mode='apps';markFocus()}
+    else if(k===K.OK)activateBar();
+    else if(k===K.GREEN)openPanel();
+    else return;
+    e.preventDefault();
+  }else if(mode==='panel'){
+    if(k===K.U){if(rFocus>0){rFocus--;markRows()}}
+    else if(k===K.D){if(rFocus<rowEls.length-1){rFocus++;markRows()}}
+    else if(k===K.L)change(-1);else if(k===K.R)change(1);
+    else if(k===K.OK)okRow();
+    else if(back||k===K.GREEN)closePanel();
+    else return;
+    e.preventDefault();
+  }else if(mode==='bg'){
+    var gn=GALLERY.length;
+    if(k===K.L)gFocus=Math.max(0,gFocus-1);else if(k===K.R)gFocus=Math.min(gn-1,gFocus+1);
+    else if(k===K.U)gFocus=Math.max(0,gFocus-COLS);else if(k===K.D)gFocus=Math.min(gn-1,gFocus+COLS);
+    else if(k===K.OK){pickBgId(GALLERY[gFocus].id);drawGrid();return e.preventDefault()}
+    else if(back){closeBgSel();return e.preventDefault()}
+    else return;
+    drawGrid();e.preventDefault();
+  }else if(mode==='keys'){
+    if(k===K.U){if(kFocus>0){kFocus--;markKeys()}}
+    else if(k===K.D){if(kFocus<kRows.length-1){kFocus++;markKeys()}}
+    else if(k===K.OK)okKey();
+    else if(back)closeKeys();
+    else return;
+    e.preventDefault();
+  }else if(mode==='ctx'){
+    if(k===K.U)ctxMove(-1);else if(k===K.D)ctxMove(1);
+    else if(k===K.OK)ctxDo(cFocus);
+    else if(back||k===K.RED||k===K.L||k===K.R)closeCtx();
+    else return;
+    e.preventDefault();
+  }else if(mode==='hid'){
+    var hn=HID.length;
+    if(k===K.L)hFocus=Math.max(0,hFocus-1);else if(k===K.R)hFocus=Math.min(hn-1,hFocus+1);
+    else if(k===K.U)hFocus=Math.max(0,hFocus-6);else if(k===K.D)hFocus=Math.min(hn-1,hFocus+6);
+    else if(k===K.OK){unhide(hFocus);return e.preventDefault()}
+    else if(back){closeHidden();return e.preventDefault()}
+    else return;
+    drawHidden();e.preventDefault();
+  }else if(mode==='pick'){
+    var pn=PICK.length;
+    if(k===K.L)pFocus=Math.max(0,pFocus-1);else if(k===K.R)pFocus=Math.min(pn-1,pFocus+1);
+    else if(k===K.U)pFocus=Math.max(0,pFocus-PCOLS);else if(k===K.D)pFocus=Math.min(pn-1,pFocus+PCOLS);
+    else if(k===K.OK){choosePick(pFocus);return e.preventDefault()}
+    else if(back){closePick();return e.preventDefault()}
+    else return;
+    drawPick();e.preventDefault();
+  }
+});
+document.addEventListener('keyup',function(e){
+  if(e.keyCode!==K.OK||mode!=='apps')return;
+  if(okTimer){clearTimeout(okTimer);okTimer=null;if(!okLong&&!moving&&VIS[focus])launch(VIS[focus])}
+});
+
+/* ---------- Magic Remote / Maus ---------- */
+function closest(e,sel){return e.target.closest?e.target.closest(sel):null}
+$('track').addEventListener('mouseover',function(e){var a=closest(e,'.app');if(a&&(mode==='apps'||mode==='bar')&&!moving){mode='apps';focus=+a.getAttribute('data-i');markFocus()}});
+// Magic Remote (Zeiger sichtbar): OK lange drücken = Verschieben, wie bei der Pfeiltasten-Bedienung
+var ptrTimer=null,ptrLong=false;
+$('track').addEventListener('mousedown',function(e){var a=closest(e,'.app');if(!a||mode==='panel'||moving)return;
+  ptrLong=false;clearTimeout(ptrTimer);var i=+a.getAttribute('data-i');
+  ptrTimer=setTimeout(function(){ptrLong=true;focus=i;mode='apps';startMove()},700)});
+['mouseup','mouseleave'].forEach(function(ev){$('track').addEventListener(ev,function(){clearTimeout(ptrTimer)})});
+$('track').addEventListener('click',function(e){var a=closest(e,'.app');if(!a)return;if(mode==='panel')closePanel();
+  if(ptrLong){ptrLong=false;e.preventDefault();return}         // langer Druck: nicht starten
+  var i=+a.getAttribute('data-i');mode='apps';
+  if(moving){ // im Verschiebe-Modus: angeklickte Stelle = neuer Platz
+    if(i!==focus){var it=VIS.splice(focus,1)[0];VIS.splice(i,0,it);S.order=VIS.map(function(x){return x.lid});focus=i;render();moving=true}
+    endMove();return}
+  focus=i;launch(VIS[focus])});
+$('bar').addEventListener('mouseover',function(e){var p=closest(e,'.pill');if(p&&(mode==='apps'||mode==='bar')&&!moving){mode='bar';barFocus=+p.getAttribute('data-b');markFocus()}});
+$('bar').addEventListener('click',function(e){var p=closest(e,'.pill');if(!p)return;if(mode==='panel')closePanel();barFocus=+p.getAttribute('data-b');mode='bar';markFocus();activateBar()});
+$('rowsIn').addEventListener('mouseover',function(e){var r=closest(e,'.row');if(r){rFocus=+r.getAttribute('data-n');markRows()}});
+$('rowsIn').addEventListener('click',function(e){var r=closest(e,'.row');if(!r)return;rFocus=+r.getAttribute('data-n');markRows();
+  var th=closest(e,'.bth');if(th){var it=curItem();bIdx[it.cat]=+th.getAttribute('data-k');okRow();return}
+  var a=closest(e,'.arr');if(a)change(+a.getAttribute('data-d'));else if(e.target.tagName!=='INPUT')okRow()});
+$('bgIn').addEventListener('click',function(e){var t=closest(e,'.th');if(t){gFocus=+t.getAttribute('data-k');pickBgId(GALLERY[gFocus].id);drawGrid()}});
+$('bgsel').addEventListener('click',function(e){if(e.target.id==='bgsel'||e.target.tagName==='H1')closeBgSel()});
+$('keyIn').addEventListener('mouseover',function(e){var r=closest(e,'.row');if(r&&mode==='keys'){kFocus=+r.getAttribute('data-n');markKeys()}});
+$('keyIn').addEventListener('click',function(e){var r=closest(e,'.row');if(r){kFocus=+r.getAttribute('data-n');markKeys();okKey()}});
+$('keysOv').addEventListener('click',function(e){if(e.target.id==='keysOv'||e.target.tagName==='H1')closeKeys()});
+$('ctx').addEventListener('mouseover',function(e){var c=closest(e,'.ci');if(c&&!CTX[+c.getAttribute('data-c')].dis){cFocus=+c.getAttribute('data-c');drawCtx()}});
+$('ctx').addEventListener('click',function(e){var c=closest(e,'.ci');if(c)ctxDo(+c.getAttribute('data-c'))});
+$('hidIn').addEventListener('click',function(e){var h=closest(e,'.pk');if(h){hFocus=+h.getAttribute('data-h');unhide(hFocus)}});
+$('hidOv').addEventListener('click',function(e){if(e.target.id==='hidOv'||e.target.tagName==='H1')closeHidden()});
+$('pickIn').addEventListener('click',function(e){var p=closest(e,'.pk');if(p)choosePick(+p.getAttribute('data-p'))});
+$('pickOv').addEventListener('click',function(e){if(e.target.id==='pickOv'||e.target.tagName==='H1')closePick()});
+
+/* Fenster nach Home-Taste/Neustart sicher in den Vordergrund holen (sonst bleibt der Bildschirm schwarz) */
+function activateWindow(){try{var w=window.webOSSystem||window.PalmSystem;if(w&&w.activate)w.activate()}catch(e){}}
+document.addEventListener('visibilitychange',function(){document.documentElement.classList.toggle('paused',document.hidden);if(!document.hidden)activateWindow()});
+/* ---------- Start ---------- */
+activateWindow();applyStyle();tick();loadWeather();
+loadIconCache().then(function(){setBg();loadApps()});
+setTimeout(function(){loadInputs();loadBing();checkHook();updateWatcher()},1500);
+function updateWatcher(){ // installiertes Startseiten-Skript bei Bedarf still auf die neue Version bringen
+  if(!IS_TV)return;
+  rootExec('[ -f '+INIT+' ] && (grep -c "TVL_VER=2" '+INIT+' || true) || echo none').then(function(r){
+    var o=(r.stdoutString||'').trim();homeOn=o!=='none';if(o==='0')installHome(true)}).catch(function(){});
+}
+if(IS_TV)setTimeout(function(){luna('luna://com.webos.service.tv.systemproperty/getSystemInfo',{keys:['modelName','firmwareVersion','sdkVersion']})
+  .then(function(r){$('devInfo').textContent=[r.modelName,r.sdkVersion?'webOS '+r.sdkVersion:'',r.firmwareVersion?'Firmware '+r.firmwareVersion:''].filter(Boolean).join(' · ')}).catch(function(){})},2500);
+if(!IS_TV)$('devInfo').textContent='Vorschau im Browser';
+setInterval(tick,1000);setInterval(function(){if(!document.hidden&&IS_TV&&(mode==='apps'||mode==='bar'))loadInputs()},30000);setInterval(function(){loadWeather()},30*60000);setInterval(rotateCheck,60000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden){tick();loadWeather();if(IS_TV){loadApps();loadInputs()}}});
+document.addEventListener('webOSRelaunch',function(){
+  activateWindow();
+  ['panel','bgsel','keysOv','pickOv','learn','ctx','hidOv'].forEach(function(id){$(id).classList.remove('open')});
+  moving=false;hint('');mode='apps';showSaver(false);computeVis();if(S.startFocus==='last')focus=lastUsedIndex();else focus=0;loadInputs();markFocus()});
+if(!localStorage.getItem('tvl.hinted2')){setTimeout(function(){toast('Tipp: OK lange drücken = App verschieben · ▼ = Eingänge & Einstellungen');try{localStorage.setItem('tvl.hinted2','1')}catch(e){}},1500)}
+window.__tvl={S:S,openKeys:openKeys,openPick:openPick,showSaver:showSaver,applyPreset:applyPreset}; // für Tests
+})();
+</script>
+</body>
+</html>
